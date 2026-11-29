@@ -1,3 +1,4 @@
+
 package com.lapangin.view;
 
 import com.lapangin.model.Penyewa;
@@ -12,11 +13,13 @@ public class DashboardPenyewaFrame extends JFrame {
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
         JTabbedPane tab = new JTabbedPane();
-        tab.addTab("Jadwal", new PanelSementara("Jadwal", "Nisrina Hibatullah"));
-        tab.addTab("Riwayat", new PanelSementara("Riwayat", "Nisrina Hibatullah"));
+
+        tab.addTab("Jadwal", new JadwalPanel(penyewa));
+        tab.addTab("Riwayat", new RiwayatPanel(penyewa));
 
         add(new HeaderDashboard(this, penyewa), BorderLayout.NORTH);
         add(tab, BorderLayout.CENTER);
+
         setSize(960, 640);
         setLocationRelativeTo(null);
     }

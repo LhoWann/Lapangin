@@ -17,7 +17,7 @@ import java.time.Duration;
  * <p>The base URL can be changed without recompiling: {@code -Dlapangin.api=http://192.168.1.5/lapangin-api/}.
  */
 public class ApiClient {
-    private static final String BASE_URL = System.getProperty("lapangin.api", "http://localhost/lapangin-api/");
+    private static final String BASE_URL = System.getProperty("lapangin.api", "http://localhost:8000/lapangin-api/");
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final Gson gson = new Gson();
 
