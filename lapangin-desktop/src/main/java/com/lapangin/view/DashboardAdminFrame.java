@@ -13,7 +13,7 @@ public class DashboardAdminFrame extends JFrame {
 
         JTabbedPane tab = new JTabbedPane();
         tab.addTab("Lapangan", new PanelSementara("Lapangan", "Adhinda Dwi Rahmadilla"));
-        tab.addTab("Semua Booking", new PanelSementara("Semua Booking", "Nisrina Hibatullah"));
+        tab.addTab("Semua Booking", new SemuaBookingPanel());
         tab.addTab("Konfirmasi Transfer", new PanelSementara("Konfirmasi Transfer", "Auliya Nisa' Nur Rohmah"));
         tab.addTab("Kasir Tunai", new PanelSementara("Kasir Tunai", "Auliya Nisa' Nur Rohmah"));
 
