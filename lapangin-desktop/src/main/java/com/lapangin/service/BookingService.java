@@ -180,10 +180,12 @@ public class BookingService {
      * Menyesuaikan struktur JSON booking dengan format
      * yang dibutuhkan LapanganService.buatDariJson().
      */
+
     private Lapangan buatLapanganDariJson(JsonObject row) {
 
         JsonObject jsonLapangan = new JsonObject();
 
+        // Atribut umum lapangan
         jsonLapangan.addProperty(
             "id",
             row.get("lapangan_id").getAsInt()
@@ -202,6 +204,12 @@ public class BookingService {
         jsonLapangan.add("harga_per_jam", row.get("harga_per_jam"));
         jsonLapangan.add("aktif", row.get("aktif"));
 
+        // Atribut khusus berdasarkan jenis lapangan
+        jsonLapangan.add("jenis_rumput", row.get("jenis_rumput"));
+        jsonLapangan.add("nomor_court", row.get("nomor_court"));
+        jsonLapangan.add("full_court", row.get("full_court"));
+
         return LapanganService.buatDariJson(jsonLapangan);
     }
+
 }
