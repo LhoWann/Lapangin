@@ -10,6 +10,7 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.text.NumberFormat;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -149,7 +150,7 @@ public class KasirTunaiPanel extends JPanel {
 
             @Override
             protected List<Booking> doInBackground() throws Exception {
-                return bookingService.getSemua();
+                return bookingService.getSemua(LocalDate.now());
             }
             
             @Override
@@ -397,7 +398,7 @@ public class KasirTunaiPanel extends JPanel {
     /**
      * Mengambil objek booking yang dipilih.
      */
-    private Booking KasirTunaiPanel() {
+    private Booking getBookingTerpilih() {
 
         int baris = table.getSelectedRow();
 
@@ -408,8 +409,5 @@ public class KasirTunaiPanel extends JPanel {
         int modelRow = table.convertRowIndexToModel(baris);
 
         return daftarBooking.get(modelRow);
-    
-
-        add(new JLabel("KasirTunaiPanel belum dibuat"), BorderLayout.CENTER);
     }
 }

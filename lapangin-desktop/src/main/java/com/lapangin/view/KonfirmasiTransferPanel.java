@@ -1,7 +1,7 @@
-
 package com.lapangin.view;
 
 import com.lapangin.model.Booking;
+import com.lapangin.model.Transfer;
 import com.lapangin.service.ApiClient;
 import com.lapangin.service.PembayaranService;
 
@@ -137,6 +137,8 @@ public class KonfirmasiTransferPanel extends JPanel {
                         String jam =
                                 booking.getJamMulai() + ":00";
 
+                        Transfer transfer = pembayaranService.getTransfer(booking);
+
                         tableModel.addRow(new Object[]{
                             booking.getId(),
                             namaPenyewa,
@@ -144,8 +146,8 @@ public class KonfirmasiTransferPanel extends JPanel {
                             tanggal,
                             jam,
                             formatRupiah.format(booking.getTotal()),
-                            "-",
-                            "-"
+                            transfer != null ? transfer.getNamaBank() : "-",
+                            transfer != null ? transfer.getNoReferensi() : "-"
                         });
                     }
 

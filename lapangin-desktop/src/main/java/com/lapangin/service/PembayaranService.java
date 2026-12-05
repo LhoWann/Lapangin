@@ -1,13 +1,20 @@
 package com.lapangin.service;
 
 import com.lapangin.model.Booking;
+import com.lapangin.model.Lapangan;
 import com.lapangin.model.Pembayaran;
+import com.lapangin.model.Penyewa;
+import com.lapangin.model.StatusBooking;
 import com.lapangin.model.Transfer;
 import com.lapangin.model.Tunai;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.io.IOException;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
@@ -20,6 +27,10 @@ public class PembayaranService {
     
     // Menyimpan hubungan ID booking dengan ID pembayaran
     private final Map<Integer, Integer> pembayaranIdByBookingId =
+            new HashMap<>();
+
+    // Menyimpan data transfer (bank dan nomor referensi) per ID booking
+    private final Map<Integer, Transfer> transferByBookingId =
             new HashMap<>();
 
     public PembayaranService(ApiClient api) {
@@ -92,6 +103,7 @@ public class PembayaranService {
 
         // Mengosongkan pemetaan sebelumnya
         pembayaranIdByBookingId.clear();
+        transferByBookingId.clear();
 
         for (JsonElement element : data) {
 
@@ -113,40 +125,47 @@ public class PembayaranService {
 
             // Mengambil status booking
             StatusBooking status = StatusBooking.valueOf(item.get("status").getAsString().toUpperCase());
-            /*
-         * Membuat objek Lapangan dari JSON.
-         * Sesuaikan pemanggilan dengan signature
-         * LapanganService.buatDariJson() di project.
-         */
 
-        // TODO: Buat objek Penyewa dan Lapangan,
-        // kemudian bentuk objek Booking menggunakan constructor
-        // Booking(int, Penyewa, Lapangan, LocalDate,
-        //         int, int, double, StatusBooking).
+            // Membuat objek Lapangan dari JSON (kolom id-nya bernama lapangan_id di respons ini)
+            JsonObject dataLapangan = item.deepCopy();
+            dataLapangan.addProperty("id", item.get("lapangan_id").getAsInt());
+            Lapangan lapangan = LapanganService.buatDariJson(dataLapangan);
 
-        /*
-         * Contoh setelah objek penyewa dan lapangan tersedia:
-         *
-         * Booking booking = new Booking(
-         *     bookingId,
-         *     penyewa,
-         *     lapangan,
-         *     tanggal,
-         *     jamMulai,
-         *     durasi,
-         *     total,
-         *     status
-         * );
-         *
-         * daftarBooking.add(booking);
-         */
-        // Menyimpan hubungan booking_id dengan pembayaran_id
-        pembayaranIdByBookingId.put(bookingId, pembayaranId);
+            // Membuat objek Penyewa (cukup ID dan nama untuk ditampilkan admin)
+            Penyewa penyewa = new Penyewa(
+                    item.get("user_id").getAsInt(),
+                    item.get("nama_penyewa").getAsString(),
+                    "",
+                    ""
+            );
+
+            Booking booking = new Booking(
+                    bookingId,
+                    penyewa,
+                    lapangan,
+                    tanggal,
+                    jamMulai,
+                    durasi,
+                    total,
+                    status
+            );
+
+            daftarBooking.add(booking);
+
+            // Menyimpan hubungan booking_id dengan pembayaran_id dan data transfernya
+            pembayaranIdByBookingId.put(bookingId, pembayaranId);
+            transferByBookingId.put(bookingId, new Transfer(
+                    item.get("nama_bank").getAsString(),
+                    item.get("no_referensi").getAsString()
+            ));
+        }
+
+        return daftarBooking;
     }
 
-    return daftarBooking;
-    
-    throw new UnsupportedOperationException("Belum dibuat: PembayaranService.getMenungguKonfirmasi");
+    /** Transfer data (bank and reference number) of a booking loaded by {@link #getMenungguKonfirmasi()}. */
+    public Transfer getTransfer(Booking booking) {
+        return booking == null ? null : transferByBookingId.get(booking.getId());
     }
 
     /** Accepts ({@code terima = true}) or rejects a transfer through {@code pembayaran/konfirmasi.php}. */
@@ -185,11 +204,10 @@ public class PembayaranService {
         // Menghapus pemetaan jika request berhasil
         if (response != null) {
             pembayaranIdByBookingId.remove(booking.getId());
+            transferByBookingId.remove(booking.getId());
             return true;
         }
 
         return false;
-        throw new UnsupportedOperationException("Belum dibuat: PembayaranService.konfirmasi");
     }
 }
-       
