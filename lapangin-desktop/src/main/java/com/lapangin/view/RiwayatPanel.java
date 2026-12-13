@@ -1,3 +1,4 @@
+
 package com.lapangin.view;
 
 import com.lapangin.model.Booking;
@@ -9,9 +10,11 @@ import com.lapangin.service.BookingService;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.text.NumberFormat;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
 
 import javax.swing.JButton;
 import javax.swing.JOptionPane;
@@ -26,16 +29,17 @@ import javax.swing.table.DefaultTableModel;
 public class RiwayatPanel extends JPanel {
 
     private final Penyewa penyewa;
-
-    private final BookingService bookingService =
-            new BookingService(new ApiClient());
+    private final BookingService bookingService;
 
     private final List<Booking> daftarBooking =
             new ArrayList<>();
 
     private boolean sedangMemuat = false;
 
-    private final NumberFormat rupiah =
+    private final DateTimeFormatter FORMAT_TANGGAL =
+            DateTimeFormatter.ofPattern("dd-MM-yyyy");
+
+    private final NumberFormat FORMAT_RUPIAH =
             NumberFormat.getCurrencyInstance(
                     new Locale("id", "ID")
             );
@@ -43,8 +47,12 @@ public class RiwayatPanel extends JPanel {
     private final DefaultTableModel model =
             new DefaultTableModel(
                     new Object[]{
-                        "Tanggal", "Lapangan", "Jam",
-                        "Total", "Status", "ID"
+                        "Tanggal",
+                        "Lapangan",
+                        "Jam",
+                        "Total",
+                        "Status",
+                        "ID"
                     },
                     0
             ) {
@@ -68,7 +76,10 @@ public class RiwayatPanel extends JPanel {
     public RiwayatPanel(Penyewa penyewa) {
 
         super(new BorderLayout(10, 10));
+
         this.penyewa = penyewa;
+        this.bookingService =
+                new BookingService(new ApiClient());
 
         // Menyembunyikan kolom ID booking
         tabel.removeColumn(
@@ -96,25 +107,30 @@ public class RiwayatPanel extends JPanel {
         bawah.add(btnBatalkan);
         bawah.add(btnBayar);
 
-        // Menambahkan komponen ke panel
         add(atas, BorderLayout.NORTH);
         add(new JScrollPane(tabel), BorderLayout.CENTER);
         add(bawah, BorderLayout.SOUTH);
 
         // Event masing-masing tombol
-        btnBatalkan.addActionListener(e -> batalkan());
-        btnMuatUlang.addActionListener(e -> muatUlang());
-        btnBayar.addActionListener(e -> bayar());
+        btnMuatUlang.addActionListener(
+                e -> muatUlang()
+        );
 
-        // Kondisi awal tombol
-        btnBayar.setEnabled(false);
+        btnBatalkan.addActionListener(
+                e -> batalkan()
+        );
+
+        btnBayar.addActionListener(
+                e -> bayar()
+        );
+
         btnBatalkan.setEnabled(false);
+        btnBayar.setEnabled(false);
 
         btnBayar.setToolTipText(
                 "Bayar booking melalui transfer"
         );
 
-        // Memperbarui tombol ketika baris dipilih
         tabel.getSelectionModel()
                 .addListSelectionListener(e -> {
 
@@ -123,12 +139,13 @@ public class RiwayatPanel extends JPanel {
             }
         });
 
-        // Memuat riwayat saat panel dibuka
+        // Memuat riwayat pertama kali
         muatUlang();
     }
 
     /**
-     * Mengambil objek booking dari baris yang dipilih.
+     * Mengambil objek booking berdasarkan ID
+     * dari baris yang dipilih.
      */
     private Booking getBookingTerpilih() {
 
@@ -142,16 +159,26 @@ public class RiwayatPanel extends JPanel {
                 tabel.convertRowIndexToModel(baris);
 
         if (barisModel < 0
-                || barisModel >= daftarBooking.size()) {
-
+                || barisModel >= model.getRowCount()) {
             return null;
         }
 
-        return daftarBooking.get(barisModel);
+        int id = ((Number) model.getValueAt(
+                barisModel, 5
+        )).intValue();
+
+        for (Booking booking : daftarBooking) {
+
+            if (booking.getId() == id) {
+                return booking;
+            }
+        }
+
+        return null;
     }
 
     /**
-     * Mengatur kondisi tombol berdasarkan status booking.
+     * Mengatur tombol berdasarkan status booking.
      */
     private void perbaruiTombol() {
 
@@ -168,139 +195,23 @@ public class RiwayatPanel extends JPanel {
     }
 
     /**
-     * Membuka dialog pembayaran transfer.
+     * Mengatur kondisi tombol selama proses API.
      */
-    private void bayar() {
+    private void aturProses(boolean memuat) {
 
-        Booking booking = getBookingTerpilih();
+        sedangMemuat = memuat;
 
-        if (booking == null) {
+        btnMuatUlang.setEnabled(!memuat);
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Silakan pilih booking terlebih dahulu."
-            );
-
-            return;
-        }
-
-        if (booking.getStatus()
-                != StatusBooking.MENUNGGU_BAYAR) {
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Booking ini tidak dapat dibayar.",
-                    "Peringatan",
-                    JOptionPane.WARNING_MESSAGE
-            );
-
-            return;
-        }
-
-        // Integrasi dengan dialog pembayaran transfer
-        PembayaranTransferDialog dialog =
-                new PembayaranTransferDialog(
-                        SwingUtilities.getWindowAncestor(this),
-                        booking
-                );
-
-        dialog.setLocationRelativeTo(this);
-        dialog.setVisible(true);
-
-        // Memuat ulang riwayat setelah dialog ditutup
-        muatUlang();
-    }
-
-    /**
-     * Membatalkan booking yang belum dibayar.
-     */
-    private void batalkan() {
-
-        Booking booking = getBookingTerpilih();
-
-        if (booking == null) {
-            return;
-        }
-
-        if (booking.getStatus()
-                != StatusBooking.MENUNGGU_BAYAR) {
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Booking ini tidak dapat dibatalkan."
-            );
-
-            return;
-        }
-
-        int pilihan = JOptionPane.showConfirmDialog(
-                this,
-                "Apakah kamu yakin ingin membatalkan booking ini?",
-                "Konfirmasi Pembatalan",
-                JOptionPane.YES_NO_OPTION
+        btnMuatUlang.setText(
+                memuat ? "Memuat..." : "Muat Ulang"
         );
 
-        if (pilihan != JOptionPane.YES_OPTION) {
-            return;
-        }
-
-        sedangMemuat = true;
-        btnMuatUlang.setEnabled(false);
         perbaruiTombol();
-
-        SwingWorker<Boolean, Void> worker =
-                new SwingWorker<Boolean, Void>() {
-
-            @Override
-            protected Boolean doInBackground()
-                    throws Exception {
-
-                return bookingService.batalkan(booking);
-            }
-
-            @Override
-            protected void done() {
-
-                try {
-
-                    if (get()) {
-
-                        JOptionPane.showMessageDialog(
-                                RiwayatPanel.this,
-                                "Booking berhasil dibatalkan."
-                        );
-
-                    } else {
-
-                        JOptionPane.showMessageDialog(
-                                RiwayatPanel.this,
-                                "Booking gagal dibatalkan."
-                        );
-                    }
-
-                } catch (Exception ex) {
-
-                    JOptionPane.showMessageDialog(
-                            RiwayatPanel.this,
-                            "Terjadi kesalahan:\n"
-                            + ex.getMessage(),
-                            "Kesalahan",
-                            JOptionPane.ERROR_MESSAGE
-                    );
-
-                } finally {
-
-                    sedangMemuat = false;
-                    muatUlang();
-                }
-            }
-        };
-
-        worker.execute();
     }
 
     /**
-     * Mengambil data riwayat booking dari REST API.
+     * Mengambil data riwayat dari REST API.
      */
     private void muatUlang() {
 
@@ -308,12 +219,20 @@ public class RiwayatPanel extends JPanel {
             return;
         }
 
-        sedangMemuat = true;
+        if (penyewa == null) {
 
-        btnMuatUlang.setEnabled(false);
-        btnMuatUlang.setText("Memuat...");
+            tampilkanError(
+                    "Data penyewa tidak ditemukan."
+            );
 
-        perbaruiTombol();
+            return;
+        }
+
+        aturProses(true);
+
+        tabel.clearSelection();
+        model.setRowCount(0);
+        daftarBooking.clear();
 
         SwingWorker<List<Booking>, Void> worker =
                 new SwingWorker<List<Booking>, Void>() {
@@ -334,60 +253,259 @@ public class RiwayatPanel extends JPanel {
 
                 try {
 
-                    List<Booking> hasil = get();
+                    tampilkanRiwayat(get());
 
-                    tabel.clearSelection();
-                    model.setRowCount(0);
+                } catch (InterruptedException ex) {
 
-                    daftarBooking.clear();
-                    daftarBooking.addAll(hasil);
+                    Thread.currentThread().interrupt();
 
-                    for (Booking booking : daftarBooking) {
+                    tampilkanError(
+                            "Proses pemuatan riwayat terganggu."
+                    );
 
-                        model.addRow(new Object[]{
+                } catch (ExecutionException ex) {
 
-                            booking.getTanggal(),
+                    Throwable penyebab = ex.getCause();
 
-                            booking.getLapangan().getNama(),
-
-                            String.format(
-                                    "%02d:00 - %02d:00",
-                                    booking.getJamMulai(),
-                                    booking.getJamSelesai()
-                            ),
-
-                            rupiah.format(
-                                    booking.getTotal()
-                            ),
-
-                            booking.getStatus().name(),
-
-                            booking.getId()
-                        });
-                    }
-
-                } catch (Exception ex) {
-
-                    JOptionPane.showMessageDialog(
-                            RiwayatPanel.this,
-                            "Gagal memuat riwayat booking:\n"
-                            + ex.getMessage(),
-                            "Kesalahan",
-                            JOptionPane.ERROR_MESSAGE
+                    tampilkanError(
+                            penyebab != null
+                                    ? penyebab.getMessage()
+                                    : ex.getMessage()
                     );
 
                 } finally {
 
-                    sedangMemuat = false;
-
-                    btnMuatUlang.setEnabled(true);
-                    btnMuatUlang.setText("Muat Ulang");
-
-                    perbaruiTombol();
+                    aturProses(false);
                 }
             }
         };
 
         worker.execute();
+    }
+
+    /**
+     * Menampilkan daftar booking pada tabel.
+     */
+    private void tampilkanRiwayat(
+            List<Booking> hasil
+    ) {
+
+        tabel.clearSelection();
+        model.setRowCount(0);
+
+        daftarBooking.clear();
+        daftarBooking.addAll(hasil);
+
+        for (Booking booking : daftarBooking) {
+
+            String tanggal =
+                    booking.getTanggal().format(
+                            FORMAT_TANGGAL
+                    );
+
+            String lapangan =
+                    booking.getLapangan().getNama();
+
+            String jam = String.format(
+                    "%02d.00 - %02d.00",
+                    booking.getJamMulai(),
+                    booking.getJamSelesai()
+            );
+
+            String total =
+                    FORMAT_RUPIAH.format(
+                            booking.getTotal()
+                    );
+
+            String status =
+                    booking.getStatus().name();
+
+            model.addRow(new Object[]{
+                tanggal,
+                lapangan,
+                jam,
+                total,
+                status,
+                booking.getId()
+            });
+        }
+
+        perbaruiTombol();
+    }
+
+    /**
+     * F3 - Membatalkan booking yang dipilih.
+     */
+    private void batalkan() {
+
+        if (sedangMemuat) {
+            return;
+        }
+
+        Booking booking = getBookingTerpilih();
+
+        if (booking == null) {
+
+            tampilkanError(
+                    "Silakan pilih booking terlebih dahulu."
+            );
+
+            return;
+        }
+
+        if (booking.getStatus()
+                != StatusBooking.MENUNGGU_BAYAR) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Hanya booking yang menunggu pembayaran "
+                            + "yang dapat dibatalkan.",
+                    "Pembatalan Tidak Diizinkan",
+                    JOptionPane.WARNING_MESSAGE
+            );
+
+            return;
+        }
+
+        int pilihan = JOptionPane.showConfirmDialog(
+                this,
+                "Apakah kamu yakin ingin membatalkan booking ini?",
+                "Konfirmasi Pembatalan",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE
+        );
+
+        if (pilihan != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        aturProses(true);
+
+        SwingWorker<Boolean, Void> worker =
+                new SwingWorker<Boolean, Void>() {
+
+            @Override
+            protected Boolean doInBackground()
+                    throws Exception {
+
+                return bookingService.batalkan(booking);
+            }
+
+            @Override
+            protected void done() {
+
+                try {
+
+                    boolean berhasil = get();
+
+                    if (berhasil) {
+
+                        JOptionPane.showMessageDialog(
+                                RiwayatPanel.this,
+                                "Booking berhasil dibatalkan.",
+                                "Berhasil",
+                                JOptionPane.INFORMATION_MESSAGE
+                        );
+
+                    } else {
+
+                        JOptionPane.showMessageDialog(
+                                RiwayatPanel.this,
+                                "Booking tidak dapat dibatalkan.",
+                                "Informasi",
+                                JOptionPane.WARNING_MESSAGE
+                        );
+                    }
+
+                } catch (InterruptedException ex) {
+
+                    Thread.currentThread().interrupt();
+
+                    tampilkanError(
+                            "Proses pembatalan terganggu."
+                    );
+
+                } catch (ExecutionException ex) {
+
+                    Throwable penyebab = ex.getCause();
+
+                    tampilkanError(
+                            penyebab != null
+                                    ? penyebab.getMessage()
+                                    : ex.getMessage()
+                    );
+
+                } finally {
+
+                    aturProses(false);
+                    muatUlang();
+                }
+            }
+        };
+
+        worker.execute();
+    }
+
+    /**
+     * F4 - Membuka dialog pembayaran transfer.
+     */
+    private void bayar() {
+
+        if (sedangMemuat) {
+            return;
+        }
+
+        Booking booking = getBookingTerpilih();
+
+        if (booking == null) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Silakan pilih booking terlebih dahulu."
+            );
+
+            return;
+        }
+
+        if (booking.getStatus()
+                != StatusBooking.MENUNGGU_BAYAR) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Booking ini tidak dapat dibayar.",
+                    "Pembayaran Tidak Diizinkan",
+                    JOptionPane.WARNING_MESSAGE
+            );
+
+            return;
+        }
+
+        // Integrasi dengan fitur pembayaran F4
+        PembayaranTransferDialog dialog =
+                new PembayaranTransferDialog(
+                        SwingUtilities.getWindowAncestor(this),
+                        booking
+                );
+
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+
+        // Memperbarui status setelah dialog ditutup
+        muatUlang();
+    }
+
+    /**
+     * Menampilkan pesan kesalahan.
+     */
+    private void tampilkanError(String pesan) {
+
+        JOptionPane.showMessageDialog(
+                this,
+                pesan != null
+                        ? pesan
+                        : "Terjadi kesalahan.",
+                "Kesalahan",
+                JOptionPane.ERROR_MESSAGE
+        );
     }
 }
