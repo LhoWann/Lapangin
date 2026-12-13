@@ -12,13 +12,31 @@ public class DashboardAdminFrame extends JFrame {
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
         JTabbedPane tab = new JTabbedPane();
-        tab.addTab("Lapangan", new PanelSementara("Lapangan", "Adhinda Dwi Rahmadilla"));
-        tab.addTab("Semua Booking", new SemuaBookingPanel());
-        tab.addTab("Konfirmasi Transfer", new PanelSementara("Konfirmasi Transfer", "Auliya Nisa' Nur Rohmah"));
-        tab.addTab("Kasir Tunai", new PanelSementara("Kasir Tunai", "Auliya Nisa' Nur Rohmah"));
 
-        add(new HeaderDashboard(this, admin), BorderLayout.NORTH);
+        // F2 - Kelola Lapangan
+        tab.addTab("Lapangan",
+                new PanelSementara(
+                        "Lapangan",
+                        "Adhinda Dwi Rahmadilla"
+                ));
+
+        // F3 - Booking
+        tab.addTab("Semua Booking",
+                new SemuaBookingPanel());
+
+        // F4 - Konfirmasi Pembayaran Transfer
+        tab.addTab("Konfirmasi Transfer",
+                new KonfirmasiTransferPanel());
+
+        // F4 - Pembayaran Tunai
+        tab.addTab("Kasir Tunai",
+                new KasirTunaiPanel());
+
+        add(new HeaderDashboard(this, admin),
+                BorderLayout.NORTH);
+
         add(tab, BorderLayout.CENTER);
+
         setSize(960, 640);
         setLocationRelativeTo(null);
     }

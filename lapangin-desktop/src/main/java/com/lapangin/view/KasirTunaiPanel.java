@@ -2,6 +2,7 @@ package com.lapangin.view;
 
 import com.lapangin.model.Booking;
 import com.lapangin.model.Tunai;
+import com.lapangin.model.StatusBooking;
 import com.lapangin.service.ApiClient;
 import com.lapangin.service.BookingService;
 import com.lapangin.service.PembayaranService;
@@ -11,6 +12,7 @@ import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -23,19 +25,24 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
+import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
 /**
- * Admin tab "Kasir Tunai": pick an unpaid booking, enter the cash received, show the change. Owner: Auliya Nisa' Nur Rohmah (F4).
+ * Admin tab Kasir Tunai.
+ * Owner: Auliya Nisa' Nur Rohmah (F4).
  */
 public class KasirTunaiPanel extends JPanel {
+
     private final BookingService bookingService;
     private final PembayaranService pembayaranService;
 
     private final DefaultTableModel tableModel;
     private final JTable table;
 
+    private final JTextField txtTanggal;
     private final JTextField txtUangDiterima;
+
     private final JLabel lblTotal;
     private final JLabel lblKembalian;
 
@@ -43,19 +50,26 @@ public class KasirTunaiPanel extends JPanel {
     private final JButton btnSimpan;
     private final JButton btnRefresh;
 
-    private List<Booking> daftarBooking = new ArrayList<>();
+    private final List<Booking> daftarBooking =
+            new ArrayList<>();
+
+    private boolean sedangMemproses = false;
 
     private final NumberFormat rupiah =
-            NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
+            NumberFormat.getCurrencyInstance(
+                    new Locale("id", "ID")
+            );
+
     public KasirTunaiPanel() {
+
         super(new BorderLayout(10, 10));
-        
+
         // Inisialisasi service
         ApiClient api = new ApiClient();
-        
+
         bookingService = new BookingService(api);
         pembayaranService = new PembayaranService(api);
-        
+
         // Membuat tabel booking
         tableModel = new DefaultTableModel(
                 new Object[]{
@@ -65,22 +79,45 @@ public class KasirTunaiPanel extends JPanel {
                     "Tanggal",
                     "Jam",
                     "Durasi",
-                    "Total",
+                    "Total"
                 }, 0
-        ){
+        ) {
             @Override
-            public boolean isCellEditable(int row, int column){
+            public boolean isCellEditable(
+                    int row, int column) {
                 return false;
             }
         };
-        
+
         table = new JTable(tableModel);
+
         table.setSelectionMode(
-                javax.swing.ListSelectionModel.SINGLE_SELECTION
+                ListSelectionModel.SINGLE_SELECTION
         );
-        
+
+        table.setRowHeight(25);
+
         add(new JScrollPane(table), BorderLayout.CENTER);
-        
+
+        // Panel pemilihan tanggal booking
+        JPanel panelAtas = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT)
+        );
+
+        txtTanggal = new JTextField(
+                LocalDate.now().toString(), 10
+        );
+
+        txtTanggal.setToolTipText("Format: YYYY-MM-DD");
+
+        btnRefresh = new JButton("Muat Ulang");
+
+        panelAtas.add(new JLabel("Tanggal Booking:"));
+        panelAtas.add(txtTanggal);
+        panelAtas.add(btnRefresh);
+
+        add(panelAtas, BorderLayout.NORTH);
+
         // Panel pembayaran
         JPanel panelPembayaran = new JPanel(
                 new GridLayout(4, 2, 8, 8)
@@ -91,158 +128,268 @@ public class KasirTunaiPanel extends JPanel {
         lblTotal = new JLabel("Rp0");
         lblKembalian = new JLabel("Rp0");
 
-        panelPembayaran.add(new JLabel("Total Pembayaran"));
+        panelPembayaran.add(
+                new JLabel("Total Pembayaran")
+        );
         panelPembayaran.add(lblTotal);
 
-        panelPembayaran.add(new JLabel("Uang Diterima"));
+        panelPembayaran.add(
+                new JLabel("Uang Diterima")
+        );
         panelPembayaran.add(txtUangDiterima);
 
-        panelPembayaran.add(new JLabel("Kembalian"));
+        panelPembayaran.add(
+                new JLabel("Kembalian")
+        );
         panelPembayaran.add(lblKembalian);
-        
+
         btnHitung = new JButton("Hitung Kembalian");
         btnSimpan = new JButton("Simpan Pembayaran");
-        btnRefresh = new JButton("Muat Ulang");
 
         panelPembayaran.add(btnHitung);
         panelPembayaran.add(btnSimpan);
 
-        JPanel panelBawah = new JPanel(new BorderLayout());
-
-        JPanel panelTombol = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT)
-        );
-        
-        panelTombol.add(btnRefresh);
-
-        panelBawah.add(panelPembayaran, BorderLayout.CENTER);
-        panelBawah.add(panelTombol, BorderLayout.SOUTH);
-
-        add(panelBawah, BorderLayout.SOUTH);
+        add(panelPembayaran, BorderLayout.SOUTH);
 
         // Event tombol
-        btnRefresh.addActionListener(e -> muatBooking());
+        btnRefresh.addActionListener(
+                e -> muatBooking()
+        );
 
-        btnHitung.addActionListener(e -> hitungKembalian());
+        txtTanggal.addActionListener(
+                e -> muatBooking()
+        );
 
-        btnSimpan.addActionListener(e -> simpanPembayaran());
-        
+        btnHitung.addActionListener(
+                e -> hitungKembalian()
+        );
+
+        btnSimpan.addActionListener(
+                e -> simpanPembayaran()
+        );
+
         // Event pemilihan booking
-        table.getSelectionModel().addListSelectionListener(e -> {
+        table.getSelectionModel()
+                .addListSelectionListener(e -> {
+
             if (!e.getValueIsAdjusting()) {
                 tampilkanTotalBooking();
+                perbaruiTombol();
             }
         });
+
+        perbaruiTombol();
 
         // Memuat booking ketika panel dibuka
         muatBooking();
     }
-    
+
     /**
-     * Mengambil booking dan menampilkan hanya yang belum dibayar.
+     * Mengatur kondisi tombol selama proses berlangsung.
+     */
+    private void perbaruiTombol() {
+
+        Booking booking = getBookingTerpilih();
+
+        boolean bisaDiproses =
+                !sedangMemproses
+                && booking != null
+                && booking.getStatus()
+                == StatusBooking.MENUNGGU_BAYAR;
+
+        btnHitung.setEnabled(bisaDiproses);
+        btnSimpan.setEnabled(bisaDiproses);
+        txtUangDiterima.setEnabled(bisaDiproses);
+
+        btnRefresh.setEnabled(!sedangMemproses);
+        txtTanggal.setEnabled(!sedangMemproses);
+        table.setEnabled(!sedangMemproses);
+    }
+
+    /**
+     * Mengambil booking berdasarkan tanggal.
+     * Hanya booking MENUNGGU_BAYAR yang ditampilkan.
      */
     private void muatBooking() {
 
-        btnRefresh.setEnabled(false);
+        if (sedangMemproses) {
+            return;
+        }
+
+        LocalDate tanggal;
+
+        try {
+
+            tanggal = LocalDate.parse(
+                    txtTanggal.getText().trim()
+            );
+
+        } catch (DateTimeParseException ex) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Format tanggal harus YYYY-MM-DD.",
+                    "Tanggal Tidak Valid",
+                    JOptionPane.WARNING_MESSAGE
+            );
+
+            return;
+        }
+
+        sedangMemproses = true;
+
+        table.clearSelection();
         tableModel.setRowCount(0);
+        daftarBooking.clear();
+
+        kosongkanPembayaran();
+
+        btnRefresh.setText("Memuat...");
+        perbaruiTombol();
 
         new SwingWorker<List<Booking>, Void>() {
 
             @Override
-            protected List<Booking> doInBackground() throws Exception {
-                return bookingService.getSemua(LocalDate.now());
+            protected List<Booking> doInBackground()
+                    throws Exception {
+
+                return bookingService.getSemua(tanggal);
             }
-            
+
             @Override
             protected void done() {
-                try {
-                    List<Booking> semuaBooking = get();
 
-                    daftarBooking.clear();
+                try {
+
+                    List<Booking> semuaBooking = get();
 
                     for (Booking booking : semuaBooking) {
 
-                        if (booking.getStatus() != null
-                                && booking.getStatus().name()
-                                        .equals("MENUNGGU_BAYAR")) {
+                        if (booking.getStatus()
+                                == StatusBooking.MENUNGGU_BAYAR) {
 
                             daftarBooking.add(booking);
 
                             tableModel.addRow(new Object[]{
+
                                 booking.getId(),
+
                                 booking.getPenyewa().getNama(),
+
                                 booking.getLapangan().getNama(),
+
                                 booking.getTanggal(),
-                                booking.getJamMulai() + ":00",
+
+                                String.format(
+                                        "%02d:00 - %02d:00",
+                                        booking.getJamMulai(),
+                                        booking.getJamSelesai()
+                                ),
+
                                 booking.getDurasi() + " jam",
-                                rupiah.format(booking.getTotal())
+
+                                rupiah.format(
+                                        booking.getTotal()
+                                )
                             });
                         }
                     }
 
-                    if (daftarBooking.isEmpty()) {
-                        JOptionPane.showMessageDialog(
-                                KasirTunaiPanel.this,
-                                "Tidak ada booking yang menunggu pembayaran."
-                        );
-                    }
-
                 } catch (Exception ex) {
+
+                    table.clearSelection();
+                    tableModel.setRowCount(0);
+                    daftarBooking.clear();
+
                     JOptionPane.showMessageDialog(
                             KasirTunaiPanel.this,
-                            "Gagal mengambil data booking: "
+                            "Gagal mengambil data booking:\n"
                             + ex.getMessage(),
                             "Kesalahan",
                             JOptionPane.ERROR_MESSAGE
                     );
 
                 } finally {
-                    btnRefresh.setEnabled(true);
+
+                    sedangMemproses = false;
+
+                    btnRefresh.setText("Muat Ulang");
+
+                    perbaruiTombol();
                 }
             }
+
         }.execute();
     }
 
     /**
-     * Menampilkan total berdasarkan booking yang dipilih.
+     * Menampilkan total booking yang dipilih.
      */
     private void tampilkanTotalBooking() {
-
-        int baris = table.getSelectedRow();
-
-        if (baris == -1) {
-            lblTotal.setText("Rp0");
-            lblKembalian.setText("Rp0");
-            return;
-        }
-
-        int modelRow = table.convertRowIndexToModel(baris);
-
-        Booking booking = daftarBooking.get(modelRow);
-
-        lblTotal.setText(rupiah.format(booking.getTotal()));
-        lblKembalian.setText("Rp0");
-    }
-
-    /**
-     * Menghitung kembalian berdasarkan uang yang diterima.
-     */
-    private void hitungKembalian() {
 
         Booking booking = getBookingTerpilih();
 
         if (booking == null) {
+
+            kosongkanPembayaran();
+            return;
+        }
+
+        lblTotal.setText(
+                rupiah.format(booking.getTotal())
+        );
+
+        txtUangDiterima.setText("");
+        lblKembalian.setText("Rp0");
+    }
+
+    /**
+     * Memvalidasi nominal uang yang diterima.
+     */
+    private double ambilUangDiterima()
+            throws NumberFormatException {
+
+        String input =
+                txtUangDiterima.getText().trim();
+
+        // Maksimal 8 digit dan 2 angka desimal
+        if (!input.matches(
+                "[0-9]{1,8}([.][0-9]{1,2})?")) {
+
+            throw new NumberFormatException(
+                    "Nominal uang tidak valid."
+            );
+        }
+
+        double uang = Double.parseDouble(input);
+
+        return uang;
+    }
+
+    /**
+     * Menghitung kembalian pembayaran tunai.
+     */
+    private void hitungKembalian() {
+
+        if (sedangMemproses) {
+            return;
+        }
+
+        Booking booking = getBookingTerpilih();
+
+        if (booking == null) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Pilih booking terlebih dahulu."
             );
+
             return;
         }
 
         try {
-            double uang = Double.parseDouble(
-                    txtUangDiterima.getText().trim()
-            );
+
+            double uang = ambilUangDiterima();
 
             double total = booking.getTotal();
 
@@ -250,8 +397,10 @@ public class KasirTunaiPanel extends JPanel {
 
                 double kurang = total - uang;
 
-                lblKembalian.setText("Uang kurang "
-                        + rupiah.format(kurang));
+                lblKembalian.setText(
+                        "Uang kurang "
+                        + rupiah.format(kurang)
+                );
 
             } else {
 
@@ -263,9 +412,15 @@ public class KasirTunaiPanel extends JPanel {
             }
 
         } catch (NumberFormatException ex) {
+
+            lblKembalian.setText("Rp0");
+
             JOptionPane.showMessageDialog(
                     this,
-                    "Masukkan jumlah uang dengan angka yang valid."
+                    "Masukkan nominal uang yang valid.\n"
+                    + "Contoh: 250000",
+                    "Input Tidak Valid",
+                    JOptionPane.WARNING_MESSAGE
             );
         }
     }
@@ -275,40 +430,71 @@ public class KasirTunaiPanel extends JPanel {
      */
     private void simpanPembayaran() {
 
+        if (sedangMemproses) {
+            return;
+        }
+
         Booking booking = getBookingTerpilih();
 
         if (booking == null) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Pilih booking terlebih dahulu."
             );
+
+            return;
+        }
+
+        // Validasi status booking
+        if (booking.getStatus()
+                != StatusBooking.MENUNGGU_BAYAR) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Booking ini tidak dapat dibayar."
+            );
+
             return;
         }
 
         double uang;
 
         try {
-            uang = Double.parseDouble(
-                    txtUangDiterima.getText().trim()
-            );
+
+            uang = ambilUangDiterima();
 
         } catch (NumberFormatException ex) {
+
+            lblKembalian.setText("Rp0");
+
             JOptionPane.showMessageDialog(
                     this,
-                    "Masukkan jumlah uang dengan angka yang valid."
+                    "Masukkan nominal uang yang valid.\n"
+                    + "Contoh: 250000",
+                    "Input Tidak Valid",
+                    JOptionPane.WARNING_MESSAGE
             );
+
             return;
         }
 
         double total = booking.getTotal();
 
+        // Menolak pembayaran jika uang kurang
         if (uang < total) {
 
             double kurang = total - uang;
 
+            lblKembalian.setText(
+                    "Uang kurang "
+                    + rupiah.format(kurang)
+            );
+
             JOptionPane.showMessageDialog(
                     this,
-                    "Uang kurang " + rupiah.format(kurang),
+                    "Uang kurang "
+                    + rupiah.format(kurang),
                     "Pembayaran Ditolak",
                     JOptionPane.WARNING_MESSAGE
             );
@@ -316,11 +502,21 @@ public class KasirTunaiPanel extends JPanel {
             return;
         }
 
+        double kembalian = uang - total;
+
+        lblKembalian.setText(
+                rupiah.format(kembalian)
+        );
+
+        // Konfirmasi sebelum pembayaran disimpan
         int pilihan = JOptionPane.showConfirmDialog(
                 this,
-                "Total pembayaran: " + rupiah.format(total)
-                + "\nUang diterima: " + rupiah.format(uang)
-                + "\nKembalian: " + rupiah.format(uang - total)
+                "Total pembayaran: "
+                + rupiah.format(total)
+                + "\nUang diterima: "
+                + rupiah.format(uang)
+                + "\nKembalian: "
+                + rupiah.format(kembalian)
                 + "\n\nSimpan pembayaran ini?",
                 "Konfirmasi Pembayaran",
                 JOptionPane.YES_NO_OPTION
@@ -330,14 +526,17 @@ public class KasirTunaiPanel extends JPanel {
             return;
         }
 
-        btnSimpan.setEnabled(false);
-        btnHitung.setEnabled(false);
-        btnRefresh.setEnabled(false);
+        sedangMemproses = true;
+
+        btnSimpan.setText("Menyimpan...");
+
+        perbaruiTombol();
 
         new SwingWorker<Boolean, Void>() {
 
             @Override
-            protected Boolean doInBackground() throws Exception {
+            protected Boolean doInBackground()
+                    throws Exception {
 
                 Tunai tunai = new Tunai(uang);
 
@@ -349,7 +548,9 @@ public class KasirTunaiPanel extends JPanel {
 
             @Override
             protected void done() {
+
                 try {
+
                     boolean berhasil = get();
 
                     if (berhasil) {
@@ -357,15 +558,12 @@ public class KasirTunaiPanel extends JPanel {
                         JOptionPane.showMessageDialog(
                                 KasirTunaiPanel.this,
                                 "Pembayaran tunai berhasil."
+                                + "\nStatus: LUNAS"
                                 + "\nKembalian: "
-                                + rupiah.format(uang - total)
+                                + rupiah.format(kembalian),
+                                "Pembayaran Berhasil",
+                                JOptionPane.INFORMATION_MESSAGE
                         );
-
-                        txtUangDiterima.setText("");
-                        lblTotal.setText("Rp0");
-                        lblKembalian.setText("Rp0");
-
-                        muatBooking();
 
                     } else {
 
@@ -378,21 +576,39 @@ public class KasirTunaiPanel extends JPanel {
                     }
 
                 } catch (Exception ex) {
+
                     JOptionPane.showMessageDialog(
                             KasirTunaiPanel.this,
-                            "Terjadi kesalahan: "
+                            "Terjadi kesalahan:\n"
                             + ex.getMessage(),
                             "Kesalahan",
                             JOptionPane.ERROR_MESSAGE
                     );
 
                 } finally {
-                    btnSimpan.setEnabled(true);
-                    btnHitung.setEnabled(true);
-                    btnRefresh.setEnabled(true);
+
+                    sedangMemproses = false;
+
+                    btnSimpan.setText(
+                            "Simpan Pembayaran"
+                    );
+
+                    // Sinkronisasi kembali dengan database
+                    muatBooking();
                 }
             }
+
         }.execute();
+    }
+
+    /**
+     * Mengosongkan informasi pembayaran.
+     */
+    private void kosongkanPembayaran() {
+
+        txtUangDiterima.setText("");
+        lblTotal.setText("Rp0");
+        lblKembalian.setText("Rp0");
     }
 
     /**
@@ -402,11 +618,18 @@ public class KasirTunaiPanel extends JPanel {
 
         int baris = table.getSelectedRow();
 
-        if (baris == -1) {
+        if (baris < 0) {
             return null;
         }
 
-        int modelRow = table.convertRowIndexToModel(baris);
+        int modelRow =
+                table.convertRowIndexToModel(baris);
+
+        if (modelRow < 0
+                || modelRow >= daftarBooking.size()) {
+
+            return null;
+        }
 
         return daftarBooking.get(modelRow);
     }

@@ -2,6 +2,7 @@ package com.lapangin.view;
 
 import com.lapangin.model.Booking;
 import com.lapangin.model.Transfer;
+import com.lapangin.model.StatusBooking;
 import com.lapangin.service.ApiClient;
 import com.lapangin.service.PembayaranService;
 
@@ -9,21 +10,21 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 import javax.swing.JButton;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingWorker;
+import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
 /**
- * Admin tab "Konfirmasi Transfer": transfers waiting for a check,
- * with Terima and Tolak.
+ * Admin tab Konfirmasi Transfer.
  * Owner: Auliya Nisa' Nur Rohmah (F4).
  */
 public class KonfirmasiTransferPanel extends JPanel {
@@ -37,14 +38,27 @@ public class KonfirmasiTransferPanel extends JPanel {
     private final JButton btnTolak;
     private final JButton btnRefresh;
 
-    private List<Booking> daftarBooking;
+    private final List<Booking> daftarBooking =
+            new ArrayList<>();
+
+    private boolean sedangMemproses = false;
+
+    private final NumberFormat formatRupiah =
+            NumberFormat.getCurrencyInstance(
+                    new Locale("id", "ID")
+            );
+
+    private final DateTimeFormatter formatTanggal =
+            DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     public KonfirmasiTransferPanel() {
+
         super(new BorderLayout(10, 10));
 
-        pembayaranService = new PembayaranService(new ApiClient());
+        pembayaranService =
+                new PembayaranService(new ApiClient());
 
-        // Model tabel
+        // Membuat model tabel
         tableModel = new DefaultTableModel(
                 new Object[]{
                     "ID Booking",
@@ -58,19 +72,27 @@ public class KonfirmasiTransferPanel extends JPanel {
                 }, 0
         ) {
             @Override
-            public boolean isCellEditable(int row, int column) {
+            public boolean isCellEditable(
+                    int row, int column) {
                 return false;
             }
         };
 
         table = new JTable(tableModel);
-        table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+
+        table.setSelectionMode(
+                ListSelectionModel.SINGLE_SELECTION
+        );
+
         table.setAutoCreateRowSorter(true);
+        table.setRowHeight(25);
 
         add(new JScrollPane(table), BorderLayout.CENTER);
 
-        // Tombol
-        JPanel panelTombol = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        // Panel tombol
+        JPanel panelTombol = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT)
+        );
 
         btnRefresh = new JButton("Muat Ulang");
         btnTerima = new JButton("Terima");
@@ -82,122 +104,261 @@ public class KonfirmasiTransferPanel extends JPanel {
 
         add(panelTombol, BorderLayout.SOUTH);
 
-        btnRefresh.addActionListener(e -> muatData());
-        btnTerima.addActionListener(e -> prosesKonfirmasi(true));
-        btnTolak.addActionListener(e -> prosesKonfirmasi(false));
+        // Event tombol
+        btnRefresh.addActionListener(
+                e -> muatData()
+        );
 
-        // Ambil data ketika panel dibuka
+        btnTerima.addActionListener(
+                e -> prosesKonfirmasi(true)
+        );
+
+        btnTolak.addActionListener(
+                e -> prosesKonfirmasi(false)
+        );
+
+        // Memperbarui tombol ketika booking dipilih
+        table.getSelectionModel()
+                .addListSelectionListener(e -> {
+
+            if (!e.getValueIsAdjusting()) {
+                perbaruiTombol();
+            }
+        });
+
+        perbaruiTombol();
+
+        // Memuat data ketika panel dibuka
         muatData();
     }
 
-    private void muatData() {
-        btnRefresh.setEnabled(false);
-        btnTerima.setEnabled(false);
-        btnTolak.setEnabled(false);
+    /**
+     * Mengatur kondisi tombol berdasarkan booking
+     * yang dipilih dan proses yang sedang berlangsung.
+     */
+    private void perbaruiTombol() {
 
+        Booking booking = getBookingTerpilih();
+
+        boolean bisaDiproses =
+                !sedangMemproses
+                && booking != null
+                && booking.getStatus()
+                == StatusBooking.MENUNGGU_KONFIRMASI;
+
+        btnTerima.setEnabled(bisaDiproses);
+        btnTolak.setEnabled(bisaDiproses);
+
+        btnRefresh.setEnabled(!sedangMemproses);
+        table.setEnabled(!sedangMemproses);
+    }
+
+    /**
+     * Mengambil daftar pembayaran transfer
+     * yang menunggu konfirmasi admin.
+     */
+    private void muatData() {
+
+        if (sedangMemproses) {
+            return;
+        }
+
+        sedangMemproses = true;
+
+        table.clearSelection();
         tableModel.setRowCount(0);
+        daftarBooking.clear();
+
+        btnRefresh.setText("Memuat...");
+
+        perbaruiTombol();
 
         new SwingWorker<List<Booking>, Void>() {
 
             @Override
-            protected List<Booking> doInBackground() throws Exception {
-                return pembayaranService.getMenungguKonfirmasi();
+            protected List<Booking> doInBackground()
+                    throws Exception {
+
+                return pembayaranService
+                        .getMenungguKonfirmasi();
             }
 
             @Override
             protected void done() {
+
                 try {
-                    daftarBooking = get();
 
-                    NumberFormat formatRupiah =
-                            NumberFormat.getCurrencyInstance(
-                                    new Locale("id", "ID")
-                            );
+                    List<Booking> hasil = get();
 
-                    DateTimeFormatter formatTanggal =
-                            DateTimeFormatter.ofPattern("dd-MM-yyyy");
+                    for (Booking booking : hasil) {
 
-                    for (Booking booking : daftarBooking) {
+                        // Hanya menampilkan booking
+                        // yang menunggu konfirmasi
+                        if (booking.getStatus()
+                                != StatusBooking
+                                        .MENUNGGU_KONFIRMASI) {
+
+                            continue;
+                        }
 
                         String namaPenyewa =
                                 booking.getPenyewa() != null
-                                ? booking.getPenyewa().getNama()
+                                ? booking.getPenyewa()
+                                        .getNama()
                                 : "-";
 
                         String namaLapangan =
                                 booking.getLapangan() != null
-                                ? booking.getLapangan().getNama()
+                                ? booking.getLapangan()
+                                        .getNama()
                                 : "-";
 
                         String tanggal =
                                 booking.getTanggal() != null
-                                ? booking.getTanggal().format(formatTanggal)
+                                ? booking.getTanggal()
+                                        .format(formatTanggal)
                                 : "-";
 
-                        String jam =
-                                booking.getJamMulai() + ":00";
+                        String jam = String.format(
+                                "%02d:00 - %02d:00",
+                                booking.getJamMulai(),
+                                booking.getJamSelesai()
+                        );
 
-                        Transfer transfer = pembayaranService.getTransfer(booking);
+                        Transfer transfer =
+                                pembayaranService
+                                        .getTransfer(booking);
+
+                        daftarBooking.add(booking);
 
                         tableModel.addRow(new Object[]{
+
                             booking.getId(),
+
                             namaPenyewa,
+
                             namaLapangan,
+
                             tanggal,
+
                             jam,
-                            formatRupiah.format(booking.getTotal()),
-                            transfer != null ? transfer.getNamaBank() : "-",
-                            transfer != null ? transfer.getNoReferensi() : "-"
+
+                            formatRupiah.format(
+                                    booking.getTotal()
+                            ),
+
+                            transfer != null
+                            ? transfer.getNamaBank()
+                            : "-",
+
+                            transfer != null
+                            ? transfer.getNoReferensi()
+                            : "-"
                         });
                     }
 
-                    if (daftarBooking.isEmpty()) {
-                        JOptionPane.showMessageDialog(
-                                KonfirmasiTransferPanel.this,
-                                "Tidak ada pembayaran yang menunggu konfirmasi."
-                        );
-                    }
-
                 } catch (Exception ex) {
+
+                    table.clearSelection();
+                    tableModel.setRowCount(0);
+                    daftarBooking.clear();
+
                     JOptionPane.showMessageDialog(
                             KonfirmasiTransferPanel.this,
-                            "Gagal mengambil data pembayaran: "
+                            "Gagal mengambil data pembayaran:\n"
                             + ex.getMessage(),
                             "Kesalahan",
                             JOptionPane.ERROR_MESSAGE
                     );
+
                 } finally {
-                    btnRefresh.setEnabled(true);
-                    btnTerima.setEnabled(true);
-                    btnTolak.setEnabled(true);
+
+                    sedangMemproses = false;
+
+                    btnRefresh.setText("Muat Ulang");
+
+                    perbaruiTombol();
                 }
             }
+
         }.execute();
     }
 
+    /**
+     * Memproses penerimaan atau penolakan transfer.
+     */
     private void prosesKonfirmasi(boolean terima) {
 
-        int baris = table.getSelectedRow();
-
-        if (baris == -1) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Pilih pembayaran yang ingin diproses terlebih dahulu."
-            );
+        if (sedangMemproses) {
             return;
         }
 
-        int modelRow = table.convertRowIndexToModel(baris);
+        Booking booking = getBookingTerpilih();
 
-        Booking booking = daftarBooking.get(modelRow);
+        if (booking == null) {
 
-        String aksi = terima ? "menerima" : "menolak";
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Pilih pembayaran terlebih dahulu."
+            );
 
+            return;
+        }
+
+        // Validasi status booking
+        if (booking.getStatus()
+                != StatusBooking.MENUNGGU_KONFIRMASI) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Pembayaran ini tidak dapat diproses.",
+                    "Peringatan",
+                    JOptionPane.WARNING_MESSAGE
+            );
+
+            return;
+        }
+
+        Transfer transfer =
+                pembayaranService.getTransfer(booking);
+
+        if (transfer == null) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Data transfer tidak ditemukan.",
+                    "Kesalahan",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            muatData();
+            return;
+        }
+
+        String aksi =
+                terima ? "menerima" : "menolak";
+
+        String statusBaru =
+                terima ? "LUNAS" : "MENUNGGU_BAYAR";
+
+        // Menampilkan detail sebelum konfirmasi
         int pilihan = JOptionPane.showConfirmDialog(
                 this,
-                "Apakah kamu yakin ingin " + aksi
-                + " pembayaran ini?",
+
+                "ID Booking: " + booking.getId()
+                + "\nNama Bank: "
+                + transfer.getNamaBank()
+                + "\nNo. Referensi: "
+                + transfer.getNoReferensi()
+                + "\nTotal: "
+                + formatRupiah.format(booking.getTotal())
+                + "\n\nApakah kamu yakin ingin "
+                + aksi + " pembayaran ini?"
+                + "\nStatus booking akan menjadi "
+                + statusBaru + ".",
+
                 "Konfirmasi Pembayaran",
+
                 JOptionPane.YES_NO_OPTION
         );
 
@@ -205,53 +366,119 @@ public class KonfirmasiTransferPanel extends JPanel {
             return;
         }
 
-        btnTerima.setEnabled(false);
-        btnTolak.setEnabled(false);
-        btnRefresh.setEnabled(false);
+        sedangMemproses = true;
+
+        if (terima) {
+            btnTerima.setText("Memproses...");
+        } else {
+            btnTolak.setText("Memproses...");
+        }
+
+        perbaruiTombol();
 
         new SwingWorker<Boolean, Void>() {
 
             @Override
-            protected Boolean doInBackground() throws Exception {
-                return pembayaranService.konfirmasi(booking, terima);
+            protected Boolean doInBackground()
+                    throws Exception {
+
+                return pembayaranService.konfirmasi(
+                        booking,
+                        terima
+                );
             }
 
             @Override
             protected void done() {
+
                 try {
+
                     boolean berhasil = get();
 
                     if (berhasil) {
+
+                        String pesan;
+
+                        if (terima) {
+
+                            pesan =
+                                    "Pembayaran transfer "
+                                    + "berhasil diterima."
+                                    + "\nStatus booking: LUNAS";
+
+                        } else {
+
+                            pesan =
+                                    "Pembayaran transfer "
+                                    + "berhasil ditolak."
+                                    + "\nStatus booking: "
+                                    + "MENUNGGU_BAYAR"
+                                    + "\nPenyewa dapat "
+                                    + "melakukan pembayaran ulang.";
+                        }
+
                         JOptionPane.showMessageDialog(
                                 KonfirmasiTransferPanel.this,
-                                "Pembayaran berhasil diproses."
+                                pesan,
+                                "Konfirmasi Berhasil",
+                                JOptionPane.INFORMATION_MESSAGE
                         );
 
-                        muatData();
-
                     } else {
+
                         JOptionPane.showMessageDialog(
                                 KonfirmasiTransferPanel.this,
                                 "Pembayaran gagal diproses.",
-                                "Informasi",
+                                "Kesalahan",
                                 JOptionPane.WARNING_MESSAGE
                         );
                     }
 
                 } catch (Exception ex) {
+
                     JOptionPane.showMessageDialog(
                             KonfirmasiTransferPanel.this,
-                            "Terjadi kesalahan: " + ex.getMessage(),
+                            "Terjadi kesalahan:\n"
+                            + ex.getMessage(),
                             "Kesalahan",
                             JOptionPane.ERROR_MESSAGE
                     );
 
                 } finally {
-                    btnTerima.setEnabled(true);
-                    btnTolak.setEnabled(true);
-                    btnRefresh.setEnabled(true);
+
+                    sedangMemproses = false;
+
+                    btnTerima.setText("Terima");
+                    btnTolak.setText("Tolak");
+
+                    // Memuat ulang data dari database
+                    muatData();
                 }
             }
+
         }.execute();
+    }
+
+    /**
+     * Mengambil objek booking dari baris yang dipilih.
+     */
+    private Booking getBookingTerpilih() {
+
+        int baris = table.getSelectedRow();
+
+        if (baris < 0) {
+            return null;
+        }
+
+        int modelRow =
+                table.convertRowIndexToModel(baris);
+
+        if (modelRow < 0
+                || modelRow >= daftarBooking.size()) {
+
+            return null;
+        }
+
+        return daftarBooking.get(modelRow);
     }
 }
