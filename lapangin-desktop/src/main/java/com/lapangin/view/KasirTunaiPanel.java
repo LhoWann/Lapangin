@@ -4,6 +4,7 @@ import com.lapangin.model.Booking;
 import com.lapangin.model.Tunai;
 import com.lapangin.model.StatusBooking;
 import com.lapangin.service.ApiClient;
+import com.lapangin.service.ApiException;
 import com.lapangin.service.BookingService;
 import com.lapangin.service.PembayaranService;
 
@@ -304,7 +305,7 @@ public class KasirTunaiPanel extends JPanel {
                     JOptionPane.showMessageDialog(
                             KasirTunaiPanel.this,
                             "Gagal mengambil data booking:\n"
-                            + ex.getMessage(),
+                            + ApiException.pesanUntuk(ex.getCause()),
                             "Kesalahan",
                             JOptionPane.ERROR_MESSAGE
                     );
@@ -580,7 +581,7 @@ public class KasirTunaiPanel extends JPanel {
                     JOptionPane.showMessageDialog(
                             KasirTunaiPanel.this,
                             "Terjadi kesalahan:\n"
-                            + ex.getMessage(),
+                            + ApiException.pesanUntuk(ex.getCause()),
                             "Kesalahan",
                             JOptionPane.ERROR_MESSAGE
                     );
@@ -592,6 +593,8 @@ public class KasirTunaiPanel extends JPanel {
                     btnSimpan.setText(
                             "Simpan Pembayaran"
                     );
+
+                    perbaruiTombol();
 
                     // Sinkronisasi kembali dengan database
                     muatBooking();

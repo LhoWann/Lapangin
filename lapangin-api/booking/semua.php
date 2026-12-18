@@ -11,6 +11,10 @@ wajibMethod('GET');
 // 1. Ambil dan validasi tanggal
 $tanggal = $_GET['tanggal'] ?? '';
 
+if (!is_string($tanggal)) {
+    kirimResponse('error', 'Format tanggal harus YYYY-MM-DD', null, 400);
+}
+
 $zonaWaktu = new DateTimeZone('Asia/Jakarta');
 
 $tanggalValid = DateTimeImmutable::createFromFormat(

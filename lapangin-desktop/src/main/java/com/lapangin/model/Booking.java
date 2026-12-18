@@ -1,6 +1,7 @@
 package com.lapangin.model;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 
 /**
@@ -99,6 +100,17 @@ public class Booking {
 
         return tempatSama && tanggalSama && belumDibatalkan && waktuBentrok;
     }
+
+    /**
+     * {@code true} when a slot starting at {@code jamMulai} on {@code tanggal} has already started at {@code sekarang},
+     * so it can no longer be booked (PRD rule AB-03). The PHP API applies the same boundary.
+     */
+    public static boolean jamSudahLewat(LocalDate tanggal, int jamMulai, LocalDateTime sekarang) {
+        LocalDate hariIni = sekarang.toLocalDate();
+
+        return tanggal.isBefore(hariIni) || tanggal.equals(hariIni) && jamMulai <= sekarang.getHour();
+    }
+
     /**
      * Pays this booking. Only allowed while MENUNGGU_BAYAR and when {@code metode.prosesBayar(total)} accepts it;
      * the new status comes from {@code metode.getStatusSetelahBayar()}.

@@ -70,6 +70,13 @@ if (
     kirimResponse('error', 'Tanggal booking harus hari ini sampai 7 hari ke depan', null, 400);
 }
 
+// Jam yang sudah dimulai pada hari ini tidak bisa dipesan
+$sekarang = new DateTimeImmutable('now', $zonaWaktu);
+
+if ($tanggalBooking == $hariIni && $jamMulai <= (int) $sekarang->format('G')) {
+    kirimResponse('error', 'Jam booking sudah lewat', null, 400);
+}
+
 try {
     $pdo->beginTransaction();
 

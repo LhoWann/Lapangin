@@ -3,6 +3,7 @@ package com.lapangin.view;
 import com.lapangin.model.Booking;
 import com.lapangin.model.Transfer;
 import com.lapangin.service.ApiClient;
+import com.lapangin.service.ApiException;
 import com.lapangin.service.PembayaranService;
 
 import java.awt.BorderLayout;
@@ -285,7 +286,7 @@ public class PembayaranTransferDialog extends JDialog {
                     JOptionPane.showMessageDialog(
                             PembayaranTransferDialog.this,
                             "Terjadi kesalahan saat mengirim pembayaran:\n"
-                            + ex.getMessage(),
+                            + ApiException.pesanUntuk(ex.getCause()),
                             "Kesalahan",
                             JOptionPane.ERROR_MESSAGE
                     );

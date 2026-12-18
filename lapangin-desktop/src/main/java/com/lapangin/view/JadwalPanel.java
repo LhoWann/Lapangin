@@ -12,6 +12,8 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Window;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -262,6 +264,12 @@ public class JadwalPanel extends JPanel {
         model.setRowCount(0);
         daftarSlot.clear();
 
+        LocalDate tanggal =
+                (LocalDate) cmbTanggal.getSelectedItem();
+
+        LocalDateTime sekarang =
+                LocalDateTime.now(ZoneId.of("Asia/Jakarta"));
+
         for (Lapangan lapangan : daftarLapangan) {
 
             for (int jam = 8; jam <= 22; jam++) {
@@ -287,9 +295,15 @@ public class JadwalPanel extends JPanel {
                     }
                 }
 
+                boolean lewat = Booking.jamSudahLewat(
+                        tanggal,
+                        jam,
+                        sekarang
+                );
+
                 String status = terisi
                         ? "Terisi"
-                        : "Tersedia";
+                        : lewat ? "Lewat" : "Tersedia";
 
                 model.addRow(new Object[]{
                     lapangan.getNama(),
@@ -301,7 +315,8 @@ public class JadwalPanel extends JPanel {
                         new SlotJadwal(
                                 lapangan,
                                 jam,
-                                terisi
+                                terisi,
+                                lewat
                         )
                 );
             }
@@ -354,6 +369,18 @@ public class JadwalPanel extends JPanel {
             return;
         }
 
+        if (slot.isLewat()) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Jam tersebut sudah lewat.",
+                    "Slot Tidak Tersedia",
+                    JOptionPane.WARNING_MESSAGE
+            );
+
+            return;
+        }
+
         LocalDate tanggal =
                 (LocalDate) cmbTanggal.getSelectedItem();
 
@@ -383,15 +410,18 @@ public class JadwalPanel extends JPanel {
         private final Lapangan lapangan;
         private final int jamMulai;
         private final boolean terisi;
+        private final boolean lewat;
 
         public SlotJadwal(
                 Lapangan lapangan,
                 int jamMulai,
-                boolean terisi
+                boolean terisi,
+                boolean lewat
         ) {
             this.lapangan = lapangan;
             this.jamMulai = jamMulai;
             this.terisi = terisi;
+            this.lewat = lewat;
         }
 
         public Lapangan getLapangan() {
@@ -404,6 +434,10 @@ public class JadwalPanel extends JPanel {
 
         public boolean isTerisi() {
             return terisi;
+        }
+
+        public boolean isLewat() {
+            return lewat;
         }
     }
 }

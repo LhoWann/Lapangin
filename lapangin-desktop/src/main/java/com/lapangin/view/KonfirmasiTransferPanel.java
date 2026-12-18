@@ -4,6 +4,7 @@ import com.lapangin.model.Booking;
 import com.lapangin.model.Transfer;
 import com.lapangin.model.StatusBooking;
 import com.lapangin.service.ApiClient;
+import com.lapangin.service.ApiException;
 import com.lapangin.service.PembayaranService;
 
 import java.awt.BorderLayout;
@@ -266,7 +267,7 @@ public class KonfirmasiTransferPanel extends JPanel {
                     JOptionPane.showMessageDialog(
                             KonfirmasiTransferPanel.this,
                             "Gagal mengambil data pembayaran:\n"
-                            + ex.getMessage(),
+                            + ApiException.pesanUntuk(ex.getCause()),
                             "Kesalahan",
                             JOptionPane.ERROR_MESSAGE
                     );
@@ -439,7 +440,7 @@ public class KonfirmasiTransferPanel extends JPanel {
                     JOptionPane.showMessageDialog(
                             KonfirmasiTransferPanel.this,
                             "Terjadi kesalahan:\n"
-                            + ex.getMessage(),
+                            + ApiException.pesanUntuk(ex.getCause()),
                             "Kesalahan",
                             JOptionPane.ERROR_MESSAGE
                     );

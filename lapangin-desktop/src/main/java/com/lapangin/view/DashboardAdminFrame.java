@@ -15,10 +15,7 @@ public class DashboardAdminFrame extends JFrame {
 
         // F2 - Kelola Lapangan
         tab.addTab("Lapangan",
-                new PanelSementara(
-                        "Lapangan",
-                        "Adhinda Dwi Rahmadilla"
-                ));
+                new KelolaLapanganPanel());
 
         // F3 - Booking
         tab.addTab("Semua Booking",

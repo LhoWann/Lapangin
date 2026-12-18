@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -85,5 +86,22 @@ class BookingTest {
         assertEquals(StatusBooking.MENUNGGU_BAYAR, ditolak.getStatus());
 
         assertFalse(booking(1, 17, 2, StatusBooking.MENUNGGU_BAYAR).konfirmasi());
+    }
+
+    @Test
+    void jamYangSudahLewatHariIniTidakBisaDipilih() {
+        LocalDateTime sekarang = LocalDateTime.of(2026, 12, 3, 14, 30);
+
+        assertTrue(Booking.jamSudahLewat(TANGGAL, 8, sekarang));
+        assertTrue(Booking.jamSudahLewat(TANGGAL, 14, sekarang));
+        assertFalse(Booking.jamSudahLewat(TANGGAL, 15, sekarang));
+    }
+
+    @Test
+    void tanggalBukanHariIniTidakTergantungJamSekarang() {
+        LocalDateTime sekarang = LocalDateTime.of(2026, 12, 3, 14, 30);
+
+        assertFalse(Booking.jamSudahLewat(TANGGAL.plusDays(1), 8, sekarang));
+        assertTrue(Booking.jamSudahLewat(TANGGAL.minusDays(1), 22, sekarang));
     }
 }
