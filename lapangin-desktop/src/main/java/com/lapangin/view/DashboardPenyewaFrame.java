@@ -2,6 +2,7 @@ package com.lapangin.view;
 
 import com.lapangin.model.Penyewa;
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import javax.swing.JFrame;
 import javax.swing.JTabbedPane;
 
@@ -17,7 +18,8 @@ public class DashboardPenyewaFrame extends JFrame {
 
         add(new HeaderDashboard(this, penyewa), BorderLayout.NORTH);
         add(tab, BorderLayout.CENTER);
-        setSize(960, 640);
+        setSize(1000, 720);
+        setMinimumSize(new Dimension(820, 520));
         setLocationRelativeTo(null);
     }
 }

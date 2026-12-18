@@ -5,12 +5,11 @@ import com.lapangin.service.ApiClient;
 import com.lapangin.service.ApiException;
 import com.lapangin.service.AuthService;
 import com.lapangin.service.Sesi;
-import java.awt.FlowLayout;
+import java.awt.Cursor;
 import java.util.concurrent.ExecutionException;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
@@ -27,14 +26,15 @@ public class LoginFrame extends JFrame {
         super("Lapangin - Login");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
-        JLabel judul = new JLabel("LAPANGIN", SwingConstants.CENTER);
-        judul.putClientProperty("FlatLaf.styleClass", "h1");
-        JLabel subjudul = new JLabel("Booking lapangan olahraga", SwingConstants.CENTER);
+        JLabel judul = Tema.logo(40);
+        judul.setHorizontalAlignment(SwingConstants.CENTER);
+        JLabel subjudul = new JLabel("Booking lapangan, tanpa ribet", SwingConstants.CENTER);
+        subjudul.setForeground(Tema.MUTED_FOREGROUND);
         JButton btnDaftar = new JButton("Belum punya akun? Daftar di sini");
         btnDaftar.putClientProperty("JButton.buttonType", "borderless");
-
-        JPanel tombol = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        tombol.add(btnMasuk);
+        btnDaftar.setForeground(Tema.PRIMARY_GELAP);
+        btnDaftar.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btnMasuk.putClientProperty("JComponent.minimumHeight", 40);
 
         FormPanel form = new FormPanel();
         form.tambahPenuh(judul, 0);
@@ -42,7 +42,7 @@ public class LoginFrame extends JFrame {
         form.tambahBaris("Username", txtUsername);
         form.tambahBaris("Password", txtPassword);
         form.tambahError(lblError);
-        form.tambahPenuh(tombol, 14);
+        form.tambahPenuh(btnMasuk, 14);
         form.tambahPenuh(btnDaftar, 10);
         setContentPane(form);
 
@@ -94,7 +94,7 @@ public class LoginFrame extends JFrame {
     }
 
     private void tampilkanError(String pesan) {
-        lblError.setText(pesan == null ? " " : "⚠ " + pesan);
+        lblError.setText(pesan == null ? " " : pesan);
         txtPassword.putClientProperty("JComponent.outline", pesan == null ? null : "error");
     }
 

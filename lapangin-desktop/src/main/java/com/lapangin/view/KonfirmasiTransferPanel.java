@@ -1,6 +1,7 @@
 package com.lapangin.view;
 
 import com.lapangin.model.Booking;
+import com.lapangin.model.FormatIndonesia;
 import com.lapangin.model.Transfer;
 import com.lapangin.model.StatusBooking;
 import com.lapangin.service.ApiClient;
@@ -9,17 +10,16 @@ import com.lapangin.service.PembayaranService;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.text.NumberFormat;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
@@ -29,6 +29,8 @@ import javax.swing.table.DefaultTableModel;
  * Owner: Auliya Nisa' Nur Rohmah (F4).
  */
 public class KonfirmasiTransferPanel extends JPanel {
+
+    private static final int KOLOM_TOTAL = 5;
 
     private final PembayaranService pembayaranService;
 
@@ -44,17 +46,13 @@ public class KonfirmasiTransferPanel extends JPanel {
 
     private boolean sedangMemproses = false;
 
-    private final NumberFormat formatRupiah =
-            NumberFormat.getCurrencyInstance(
-                    new Locale("id", "ID")
-            );
-
-    private final DateTimeFormatter formatTanggal =
-            DateTimeFormatter.ofPattern("dd-MM-yyyy");
+    private final JLabel lblInfo = new JLabel(" ");
 
     public KonfirmasiTransferPanel() {
 
-        super(new BorderLayout(10, 10));
+        super(new BorderLayout(0, 10));
+
+        setBorder(BorderFactory.createEmptyBorder(Tema.JARAK, Tema.JARAK, Tema.JARAK, Tema.JARAK));
 
         pembayaranService =
                 new PembayaranService(new ApiClient());
@@ -62,7 +60,7 @@ public class KonfirmasiTransferPanel extends JPanel {
         // Membuat model tabel
         tableModel = new DefaultTableModel(
                 new Object[]{
-                    "ID Booking",
+                    "ID",
                     "Penyewa",
                     "Lapangan",
                     "Tanggal",
@@ -86,24 +84,45 @@ public class KonfirmasiTransferPanel extends JPanel {
         );
 
         table.setAutoCreateRowSorter(true);
-        table.setRowHeight(25);
 
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        Tema.gayaTabel(table);
+        Tema.rataKanan(table, KOLOM_TOTAL);
+        Tema.aturLebar(table, 50, 140, 120, 110, 130, 110, 80, 200);
+        table.getColumnModel().getColumn(0).setMaxWidth(60);
+
+        add(Tema.gulir(table), BorderLayout.CENTER);
 
         // Panel tombol
-        JPanel panelTombol = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT)
-        );
-
-        btnRefresh = new JButton("Muat Ulang");
+        btnRefresh = new JButton("Muat ulang");
         btnTerima = new JButton("Terima");
         btnTolak = new JButton("Tolak");
 
-        panelTombol.add(btnRefresh);
+        Tema.utama(btnTerima);
+        Tema.bahaya(btnTolak);
+        lblInfo.setForeground(Tema.MUTED_FOREGROUND);
+
+        JPanel panelTombol = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT, 8, 0)
+        );
+
+        panelTombol.setOpaque(false);
         panelTombol.add(btnTolak);
         panelTombol.add(btnTerima);
 
-        add(panelTombol, BorderLayout.SOUTH);
+        JPanel atas = new JPanel(new BorderLayout());
+
+        atas.setOpaque(false);
+        atas.add(new JLabel("Transfer yang menunggu konfirmasi"), BorderLayout.WEST);
+        atas.add(btnRefresh, BorderLayout.EAST);
+
+        JPanel bawah = new JPanel(new BorderLayout(Tema.JARAK, 0));
+
+        bawah.setOpaque(false);
+        bawah.add(lblInfo, BorderLayout.CENTER);
+        bawah.add(panelTombol, BorderLayout.EAST);
+
+        add(atas, BorderLayout.NORTH);
+        add(bawah, BorderLayout.SOUTH);
 
         // Event tombol
         btnRefresh.addActionListener(
@@ -170,7 +189,8 @@ public class KonfirmasiTransferPanel extends JPanel {
         tableModel.setRowCount(0);
         daftarBooking.clear();
 
-        btnRefresh.setText("Memuat...");
+        btnRefresh.setText("Memproses...");
+        lblInfo.setText(" ");
 
         perbaruiTombol();
 
@@ -216,12 +236,11 @@ public class KonfirmasiTransferPanel extends JPanel {
 
                         String tanggal =
                                 booking.getTanggal() != null
-                                ? booking.getTanggal()
-                                        .format(formatTanggal)
+                                ? FormatIndonesia.tanggalSingkat(
+                                        booking.getTanggal())
                                 : "-";
 
-                        String jam = String.format(
-                                "%02d:00 - %02d:00",
+                        String jam = FormatIndonesia.rentangJam(
                                 booking.getJamMulai(),
                                 booking.getJamSelesai()
                         );
@@ -244,7 +263,7 @@ public class KonfirmasiTransferPanel extends JPanel {
 
                             jam,
 
-                            formatRupiah.format(
+                            FormatIndonesia.rupiah(
                                     booking.getTotal()
                             ),
 
@@ -257,6 +276,12 @@ public class KonfirmasiTransferPanel extends JPanel {
                             : "-"
                         });
                     }
+
+                    lblInfo.setText(
+                            daftarBooking.isEmpty()
+                                    ? "Tidak ada transfer yang menunggu konfirmasi."
+                                    : "Pilih satu transfer, lalu Terima atau Tolak."
+                    );
 
                 } catch (Exception ex) {
 
@@ -276,7 +301,7 @@ public class KonfirmasiTransferPanel extends JPanel {
 
                     sedangMemproses = false;
 
-                    btnRefresh.setText("Muat Ulang");
+                    btnRefresh.setText("Muat ulang");
 
                     perbaruiTombol();
                 }
@@ -339,8 +364,9 @@ public class KonfirmasiTransferPanel extends JPanel {
         String aksi =
                 terima ? "menerima" : "menolak";
 
-        String statusBaru =
-                terima ? "LUNAS" : "MENUNGGU_BAYAR";
+        String statusBaru = (terima
+                ? StatusBooking.LUNAS
+                : StatusBooking.MENUNGGU_BAYAR).getLabel();
 
         // Menampilkan detail sebelum konfirmasi
         int pilihan = JOptionPane.showConfirmDialog(
@@ -352,7 +378,7 @@ public class KonfirmasiTransferPanel extends JPanel {
                 + "\nNo. Referensi: "
                 + transfer.getNoReferensi()
                 + "\nTotal: "
-                + formatRupiah.format(booking.getTotal())
+                + FormatIndonesia.rupiah(booking.getTotal())
                 + "\n\nApakah kamu yakin ingin "
                 + aksi + " pembayaran ini?"
                 + "\nStatus booking akan menjadi "
@@ -396,31 +422,25 @@ public class KonfirmasiTransferPanel extends JPanel {
 
                     boolean berhasil = get();
 
-                    if (berhasil) {
+                    if (berhasil && terima) {
 
-                        String pesan;
+                        new StrukDialog(
+                                SwingUtilities.getWindowAncestor(
+                                        KonfirmasiTransferPanel.this
+                                ),
+                                booking,
+                                transfer
+                        ).setVisible(true);
 
-                        if (terima) {
-
-                            pesan =
-                                    "Pembayaran transfer "
-                                    + "berhasil diterima."
-                                    + "\nStatus booking: LUNAS";
-
-                        } else {
-
-                            pesan =
-                                    "Pembayaran transfer "
-                                    + "berhasil ditolak."
-                                    + "\nStatus booking: "
-                                    + "MENUNGGU_BAYAR"
-                                    + "\nPenyewa dapat "
-                                    + "melakukan pembayaran ulang.";
-                        }
+                    } else if (berhasil) {
 
                         JOptionPane.showMessageDialog(
                                 KonfirmasiTransferPanel.this,
-                                pesan,
+                                "Pembayaran transfer berhasil ditolak."
+                                + "\nStatus booking: "
+                                + StatusBooking.MENUNGGU_BAYAR.getLabel()
+                                + "\nPenyewa dapat melakukan "
+                                + "pembayaran ulang.",
                                 "Konfirmasi Berhasil",
                                 JOptionPane.INFORMATION_MESSAGE
                         );

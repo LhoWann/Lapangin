@@ -22,6 +22,14 @@ class LapanganTest {
     }
 
     @Test
+    void futsalMemuatTarifMalamHanyaJikaAdaJamMulaiDiAtas18() {
+        LapanganFutsal futsal = new LapanganFutsal(1, "Futsal A", 100000, true, "Sintetis");
+        assertEquals(true, futsal.memuatTarifMalam(17, 2));
+        assertEquals(false, futsal.memuatTarifMalam(16, 2));
+        assertEquals(true, futsal.memuatTarifMalam(22, 1));
+    }
+
+    @Test
     void badmintonHargaFlat() {
         LapanganBadminton badminton = new LapanganBadminton(3, "Badminton 1", 40000, true, 1);
         assertEquals(120000, badminton.hitungHarga(19, 3));

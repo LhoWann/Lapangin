@@ -1,13 +1,13 @@
 package com.lapangin;
 
-import com.formdev.flatlaf.FlatLightLaf;
 import com.lapangin.view.LoginFrame;
+import com.lapangin.view.Tema;
 import javax.swing.SwingUtilities;
 
 public class Main {
 
     public static void main(String[] args) {
-        FlatLightLaf.setup();
+        Tema.pasang();
         SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
     }
 }

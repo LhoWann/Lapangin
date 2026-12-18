@@ -10,6 +10,7 @@ import com.lapangin.service.LapanganService;
 
 import java.awt.CardLayout;
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Window;
 import java.util.concurrent.ExecutionException;
@@ -17,6 +18,7 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -96,6 +98,10 @@ public class FormLapanganDialog extends JDialog {
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
+        lblErrorKhusus.setForeground(Tema.ERROR_TEKS);
+        lblUmum.setForeground(Tema.ERROR_TEKS);
+        Tema.utama(btnSimpan);
+
         // Form utama menggunakan FormPanel Ridwan
         FormPanel form = new FormPanel();
 
@@ -103,55 +109,18 @@ public class FormLapanganDialog extends JDialog {
         form.tambahError(lblErrorNama);
 
         form.tambahBaris("Jenis", cmbJenis);
+        form.tambahError(new JLabel(" "));
 
         form.tambahBaris("Harga/Jam (Rp)", txtHarga);
         form.tambahError(lblErrorHarga);
 
-        // CardLayout untuk atribut khusus
-        JPanel cardFutsal = new JPanel(
-                new BorderLayout(8, 0)
-        );
-
-        cardFutsal.add(
-                new JLabel("Jenis rumput"),
-                BorderLayout.WEST
-        );
-
-        cardFutsal.add(
-                cmbRumput,
-                BorderLayout.CENTER
-        );
-
-        JPanel cardBadminton = new JPanel(
-                new BorderLayout(8, 0)
-        );
-
-        cardBadminton.add(
-                new JLabel("Nomor court"),
-                BorderLayout.WEST
-        );
-
-        cardBadminton.add(
-                txtNomorCourt,
-                BorderLayout.CENTER
-        );
-
-        JPanel cardBasket = new JPanel(
-                new BorderLayout()
-        );
-
-        cardBasket.add(
-                chkFullCourt,
-                BorderLayout.CENTER
-        );
-
-        // Memasukkan card sesuai jenis lapangan
-        panelKhusus.add(cardFutsal, "Futsal");
-        panelKhusus.add(cardBadminton, "Badminton");
-        panelKhusus.add(cardBasket, "Basket");
+        // CardLayout untuk atribut khusus, sejajar dengan kolom form
+        panelKhusus.add(barisKhusus("Jenis rumput", cmbRumput, form), "Futsal");
+        panelKhusus.add(barisKhusus("Nomor court", txtNomorCourt, form), "Badminton");
+        panelKhusus.add(barisKhusus("Tipe", chkFullCourt, form), "Basket");
 
         form.tambahPenuh(panelKhusus, 10);
-        form.tambahPenuh(lblErrorKhusus, 2);
+        form.tambahError(lblErrorKhusus);
 
         // Panel tombol
         JPanel tombol = new JPanel(
@@ -201,6 +170,23 @@ public class FormLapanganDialog extends JDialog {
         setResizable(false);
 
         setLocationRelativeTo(owner);
+    }
+
+    private static JPanel barisKhusus(String label, JComponent field, FormPanel form) {
+
+        JLabel judul = new JLabel(label) {
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(form.getLebarKolomLabel(), super.getPreferredSize().height);
+            }
+        };
+
+        JPanel baris = new JPanel(new BorderLayout());
+
+        baris.add(judul, BorderLayout.WEST);
+        baris.add(field, BorderLayout.CENTER);
+
+        return baris;
     }
 
     /**
@@ -547,7 +533,7 @@ public class FormLapanganDialog extends JDialog {
         chkFullCourt.setEnabled(!sibuk);
 
         btnSimpan.setText(
-                sibuk ? "Menyimpan..." : "Simpan"
+                sibuk ? "Memproses..." : "Simpan"
         );
 
         setDefaultCloseOperation(

@@ -1,39 +1,45 @@
 package com.lapangin.view;
 
 import com.lapangin.model.Booking;
+import com.lapangin.model.FormatIndonesia;
 import com.lapangin.model.Transfer;
 import com.lapangin.service.ApiClient;
 import com.lapangin.service.ApiException;
 import com.lapangin.service.PembayaranService;
 
-import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
+import java.awt.Font;
 import java.awt.Window;
-
-import java.text.NumberFormat;
-import java.util.Locale;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JSeparator;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
-import javax.swing.BorderFactory;
 
+/**
+ * Transfer payment dialog (PRD F4.1, S5): the renter picks a bank and types the transfer reference number.
+ */
 public class PembayaranTransferDialog extends JDialog {
+
+    private static final String PILIH_BANK = "Pilih bank";
+    private static final int MIN_PANJANG_REFERENSI = 6;
 
     private final Booking booking;
 
-    private JComboBox<String> comboBank;
-    private JTextField txtNoReferensi;
-    private JButton btnKirim;
-    private JButton btnBatal;
+    private final JComboBox<String> comboBank = new JComboBox<>(new String[]{
+        PILIH_BANK, "BCA", "BRI", "BNI", "Mandiri", "BSI", "Lainnya"
+    });
+    private final JTextField txtNoReferensi = new JTextField(20);
+    private final JLabel lblErrorBank = new JLabel(" ");
+    private final JLabel lblErrorReferensi = new JLabel(" ");
+    private final JButton btnKirim = new JButton("Kirim");
+    private final JButton btnBatal = new JButton("Batal");
 
     public PembayaranTransferDialog(Window owner, Booking booking) {
         super(owner, "Bayar via Transfer", ModalityType.APPLICATION_MODAL);
@@ -41,151 +47,44 @@ public class PembayaranTransferDialog extends JDialog {
         this.booking = booking;
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setLayout(new BorderLayout(10, 10));
 
-        // Panel utama
-        JPanel panelUtama = new JPanel(new GridBagLayout());
-        panelUtama.setBorder(
-                BorderFactory.createEmptyBorder(15, 20, 15, 20)
-        );
+        JLabel lblTotal = new JLabel(FormatIndonesia.rupiah(booking.getTotal()));
+        lblTotal.setFont(lblTotal.getFont().deriveFont(Font.BOLD, 18f));
 
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(7, 5, 7, 5);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
+        JLabel lblJudul = new JLabel("Ringkasan booking");
+        lblJudul.setFont(lblJudul.getFont().deriveFont(Font.BOLD));
 
-        int baris = 0;
+        lblErrorBank.setForeground(Tema.ERROR_TEKS);
+        lblErrorReferensi.setForeground(Tema.ERROR_TEKS);
+        Tema.utama(btnKirim);
 
-        // Format mata uang Rupiah
-        NumberFormat rupiah = NumberFormat.getCurrencyInstance(
-                new Locale("id", "ID")
-        );
-
-        // Ringkasan booking
-        JLabel lblRingkasan = new JLabel("Ringkasan Booking");
-        lblRingkasan.setFont(
-                lblRingkasan.getFont().deriveFont(java.awt.Font.BOLD, 14f)
-        );
-
-        gbc.gridx = 0;
-        gbc.gridy = baris++;
-        gbc.gridwidth = 2;
-        panelUtama.add(lblRingkasan, gbc);
-
-        gbc.gridwidth = 1;
-
-        // ID booking
-        tambahBaris(panelUtama, gbc, baris++,
-                "ID Booking:",
-                String.valueOf(booking.getId())
-        );
-
-        // Tanggal booking
-        tambahBaris(panelUtama, gbc, baris++,
-                "Tanggal:",
-                String.valueOf(booking.getTanggal())
-        );
-
-        // Jam booking
-        tambahBaris(panelUtama, gbc, baris++,
-                "Jam:",
-                String.format(
-                        "%02d:00 - %02d:00",
-                        booking.getJamMulai(),
-                        booking.getJamSelesai()
-                )
-        );
-
-        // Durasi
-        tambahBaris(panelUtama, gbc, baris++,
-                "Durasi:",
-                booking.getDurasi() + " jam"
-        );
-
-        // Total pembayaran
-        tambahBaris(panelUtama, gbc, baris++,
-                "Total:",
-                rupiah.format(booking.getTotal())
-        );
-
-        // Garis pemisah
-        gbc.gridx = 0;
-        gbc.gridy = baris++;
-        gbc.gridwidth = 2;
-        panelUtama.add(new JLabel(" "), gbc);
-
-        // Pilihan bank
-        gbc.gridwidth = 1;
-        gbc.gridx = 0;
-        gbc.gridy = baris;
-        panelUtama.add(new JLabel("Nama Bank:"), gbc);
-
-        String[] daftarBank = {
-            "Pilih Bank",
-            "BCA",
-            "BRI",
-            "BNI",
-            "Mandiri",
-            "BSI",
-            "Lainnya"
-        };
-
-        comboBank = new JComboBox<>(daftarBank);
-
-        gbc.gridx = 1;
-        panelUtama.add(comboBank, gbc);
-        baris++;
-
-        // Nomor referensi
-        gbc.gridx = 0;
-        gbc.gridy = baris;
-        panelUtama.add(new JLabel("No. Referensi:"), gbc);
-
-        txtNoReferensi = new JTextField(20);
-
-        gbc.gridx = 1;
-        panelUtama.add(txtNoReferensi, gbc);
-
-        add(panelUtama, BorderLayout.CENTER);
-
-        // Panel tombol
-        JPanel panelTombol = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT)
-        );
-
-        btnKirim = new JButton("Kirim");
-        btnBatal = new JButton("Batal");
-
+        JPanel panelTombol = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         panelTombol.add(btnBatal);
         panelTombol.add(btnKirim);
 
-        add(panelTombol, BorderLayout.SOUTH);
+        FormPanel form = new FormPanel();
+        form.tambahPenuh(lblJudul, 0);
+        form.tambahBaris("ID booking", new JLabel(String.valueOf(booking.getId())));
+        form.tambahBaris("Lapangan", new JLabel(booking.getLapangan().getNama()));
+        form.tambahBaris("Tanggal", new JLabel(FormatIndonesia.tanggal(booking.getTanggal())));
+        form.tambahBaris("Jam", new JLabel(FormatIndonesia.rentangJam(booking.getJamMulai(), booking.getJamSelesai())
+                + " (" + booking.getDurasi() + " jam)"));
+        form.tambahBaris("Total", lblTotal);
+        form.tambahPenuh(new JSeparator(), 12);
+        form.tambahBaris("Nama bank", comboBank);
+        form.tambahError(lblErrorBank);
+        form.tambahBaris("No. referensi", txtNoReferensi);
+        form.tambahError(lblErrorReferensi);
+        form.tambahPenuh(panelTombol, 10);
+        setContentPane(form);
 
-        // Event tombol
         btnKirim.addActionListener(e -> kirimPembayaran());
-
         btnBatal.addActionListener(e -> dispose());
+        getRootPane().setDefaultButton(btnKirim);
 
         pack();
-        setMinimumSize(getSize());
+        setResizable(false);
         setLocationRelativeTo(owner);
-    }
-
-    /**
-     * Membuat satu baris informasi pada ringkasan booking.
-     */
-    private void tambahBaris(
-            JPanel panel,
-            GridBagConstraints gbc,
-            int baris,
-            String label,
-            String nilai
-    ) {
-        gbc.gridx = 0;
-        gbc.gridy = baris;
-        panel.add(new JLabel(label), gbc);
-
-        gbc.gridx = 1;
-        panel.add(new JLabel(nilai), gbc);
     }
 
     /**
@@ -196,26 +95,20 @@ public class PembayaranTransferDialog extends JDialog {
         String bank = (String) comboBank.getSelectedItem();
         String noReferensi = txtNoReferensi.getText().trim();
 
-        // Validasi pilihan bank
-        if (bank == null || "Pilih Bank".equals(bank)) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Silakan pilih bank terlebih dahulu.",
-                    "Peringatan",
-                    JOptionPane.WARNING_MESSAGE
-            );
+        boolean bankKosong = bank == null || PILIH_BANK.equals(bank);
+        boolean referensiPendek = noReferensi.length() < MIN_PANJANG_REFERENSI;
+
+        tampilkanError(lblErrorBank, comboBank, bankKosong ? "Pilih bank terlebih dahulu" : null);
+        tampilkanError(lblErrorReferensi, txtNoReferensi,
+                referensiPendek ? "Nomor referensi minimal " + MIN_PANJANG_REFERENSI + " karakter" : null);
+
+        if (bankKosong) {
+            comboBank.requestFocusInWindow();
             return;
         }
 
-        // Validasi nomor referensi
-        if (noReferensi.length() < 6) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Nomor referensi minimal 6 karakter.",
-                    "Peringatan",
-                    JOptionPane.WARNING_MESSAGE
-            );
-            txtNoReferensi.requestFocus();
+        if (referensiPendek) {
+            txtNoReferensi.requestFocusInWindow();
             return;
         }
 
@@ -234,7 +127,7 @@ public class PembayaranTransferDialog extends JDialog {
         // Nonaktifkan tombol selama proses berlangsung
         btnKirim.setEnabled(false);
         btnBatal.setEnabled(false);
-        btnKirim.setText("Mengirim...");
+        btnKirim.setText("Memproses...");
 
         // Proses pembayaran di background
         SwingWorker<Boolean, Void> worker =
@@ -297,6 +190,14 @@ public class PembayaranTransferDialog extends JDialog {
         };
 
         worker.execute();
+    }
+
+    /**
+     * Menulis error tepat di bawah field, atau menghapusnya bila pesan null.
+     */
+    private void tampilkanError(JLabel label, JComponent field, String pesan) {
+        label.setText(pesan == null ? " " : pesan);
+        field.putClientProperty("JComponent.outline", pesan == null ? null : "error");
     }
 
     /**

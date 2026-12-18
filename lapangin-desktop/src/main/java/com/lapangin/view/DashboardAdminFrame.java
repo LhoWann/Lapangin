@@ -2,6 +2,7 @@ package com.lapangin.view;
 
 import com.lapangin.model.Admin;
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import javax.swing.JFrame;
 import javax.swing.JTabbedPane;
 
@@ -34,7 +35,8 @@ public class DashboardAdminFrame extends JFrame {
 
         add(tab, BorderLayout.CENTER);
 
-        setSize(960, 640);
+        setSize(1000, 700);
+        setMinimumSize(new Dimension(820, 520));
         setLocationRelativeTo(null);
     }
 }

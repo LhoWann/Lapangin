@@ -1,443 +1,342 @@
-
 package com.lapangin.view;
 
 import com.lapangin.model.Booking;
+import com.lapangin.model.FormatIndonesia;
+import com.lapangin.model.JadwalHarian;
+import com.lapangin.model.JadwalHarian.StatusSlot;
 import com.lapangin.model.Lapangan;
 import com.lapangin.model.Penyewa;
 import com.lapangin.service.ApiClient;
+import com.lapangin.service.ApiException;
 import com.lapangin.service.BookingService;
 import com.lapangin.service.LapanganService;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.Window;
+import java.awt.event.ActionEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.KeyStroke;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
+/**
+ * Schedule of one date (PRD F3.1, S3): rows are hours, columns are active courts. Clicking a free slot opens the
+ * booking dialog.
+ */
 public class JadwalPanel extends JPanel {
 
-    private final Penyewa penyewa;
+    private static final String PETUNJUK = "Klik slot \"Tersedia\" untuk booking.";
 
+    private final Penyewa penyewa;
     private final BookingService bookingService;
     private final LapanganService lapanganService;
 
-    private final JComboBox<LocalDate> cmbTanggal =
-            new JComboBox<>();
-
-    private final JLabel lblInfo = new JLabel(
-            "Pilih tanggal untuk melihat jadwal lapangan."
-    );
-
-    private final DefaultTableModel model =
-            new DefaultTableModel(
-                    new Object[]{
-                        "Lapangan",
-                        "Jam Mulai",
-                        "Ketersediaan"
-                    },
-                    0
-            ) {
-                @Override
-                public boolean isCellEditable(
-                        int row,
-                        int column
-                ) {
-                    return false;
-                }
-            };
-
+    private final JComboBox<LocalDate> cmbTanggal = Tema.pilihanTanggal(7);
+    private final JButton btnMuatUlang = new JButton("Muat ulang");
+    private final JLabel lblInfo = new JLabel(PETUNJUK);
+    private final DefaultTableModel model = new DefaultTableModel() {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
     private final JTable tabel = new JTable(model);
 
-    private final JButton btnMuatUlang =
-            new JButton("Muat Ulang");
-
-    private final JButton btnBooking =
-            new JButton("Booking Slot Dipilih");
-
-    private final DateTimeFormatter FORMAT_TANGGAL =
-            DateTimeFormatter.ofPattern("dd-MM-yyyy");
-
-    private final List<SlotJadwal> daftarSlot =
-            new ArrayList<>();
+    private final List<Lapangan> kolomLapangan = new ArrayList<>();
+    private LocalDate tanggalTampil;
+    private int hoverBaris = -1;
+    private int hoverKolom = -1;
 
     public JadwalPanel(Penyewa penyewa) {
-        super(new BorderLayout(10, 10));
+        super(new BorderLayout(0, 10));
+        setBorder(BorderFactory.createEmptyBorder(Tema.JARAK, Tema.JARAK, Tema.JARAK, Tema.JARAK));
 
         this.penyewa = penyewa;
-
         ApiClient api = new ApiClient();
-
         this.bookingService = new BookingService(api);
         this.lapanganService = new LapanganService(api);
 
-        // Bagian atas: pilihan tanggal dan tombol
-        JPanel atas = new JPanel(
-                new FlowLayout(FlowLayout.LEFT)
-        );
+        JPanel kiri = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        kiri.setOpaque(false);
+        kiri.add(new JLabel("Tanggal:"));
+        kiri.add(cmbTanggal);
 
-        atas.add(new JLabel("Tanggal:"));
+        JPanel atas = new JPanel(new BorderLayout());
+        atas.setOpaque(false);
+        atas.add(kiri, BorderLayout.WEST);
+        atas.add(btnMuatUlang, BorderLayout.EAST);
 
-        LocalDate hariIni = LocalDate.now();
+        siapkanTabel();
 
-        for (int i = 0; i <= 7; i++) {
-            cmbTanggal.addItem(hariIni.plusDays(i));
-        }
-
-        cmbTanggal.setRenderer(
-                (list, value, index, selected, focus) -> {
-
-                    JLabel label = new JLabel();
-
-                    if (value != null) {
-                        label.setText(
-                                value.format(FORMAT_TANGGAL)
-                        );
-                    }
-
-                    return label;
-                }
-        );
-
-        atas.add(cmbTanggal);
-        atas.add(btnMuatUlang);
-
-        // Bagian tengah: tabel jadwal
-        tabel.setSelectionMode(
-                javax.swing.ListSelectionModel.SINGLE_SELECTION
-        );
+        lblInfo.setForeground(Tema.MUTED_FOREGROUND);
+        JPanel bawah = new JPanel(new BorderLayout(Tema.JARAK, 0));
+        bawah.setOpaque(false);
+        bawah.add(lblInfo, BorderLayout.CENTER);
+        bawah.add(buatLegenda(), BorderLayout.EAST);
 
         add(atas, BorderLayout.NORTH);
-        add(new JScrollPane(tabel), BorderLayout.CENTER);
-
-        // Bagian bawah: informasi dan tombol booking
-        JPanel bawah = new JPanel(
-                new BorderLayout(10, 10)
-        );
-
-        bawah.add(lblInfo, BorderLayout.CENTER);
-        bawah.add(btnBooking, BorderLayout.EAST);
-
+        add(Tema.gulir(tabel), BorderLayout.CENTER);
         add(bawah, BorderLayout.SOUTH);
 
-        // Event tombol muat ulang
-        btnMuatUlang.addActionListener(
-                e -> muatJadwal()
-        );
+        btnMuatUlang.addActionListener(e -> muatJadwal());
+        cmbTanggal.addActionListener(e -> muatJadwal());
 
-        // Event perubahan tanggal
-        cmbTanggal.addActionListener(
-                e -> muatJadwal()
-        );
-
-        // Event tombol booking
-        btnBooking.addActionListener(
-                e -> bukaDialogBooking()
-        );
-
-        // Double-click pada slot tersedia
-        tabel.addMouseListener(
-                new java.awt.event.MouseAdapter() {
-                    @Override
-                    public void mouseClicked(
-                            java.awt.event.MouseEvent e
-                    ) {
-                        if (e.getClickCount() == 2) {
-                            bukaDialogBooking();
-                        }
-                    }
-                }
-        );
-
-        btnBooking.setEnabled(false);
-
-        // Memuat jadwal pertama kali
         muatJadwal();
     }
 
-    /**
-     * Mengambil data lapangan dan booking dari API.
-     */
-    private void muatJadwal() {
+    private void siapkanTabel() {
+        Tema.gayaTabel(tabel, SwingConstants.CENTER);
+        tabel.setDefaultRenderer(Object.class, new RendererSlot());
+        tabel.setRowHeight(26);
+        tabel.setCellSelectionEnabled(true);
+        tabel.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tabel.setShowVerticalLines(true);
 
-        LocalDate tanggal =
-                (LocalDate) cmbTanggal.getSelectedItem();
+        tabel.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                bukaDialogBooking(tabel.rowAtPoint(e.getPoint()), tabel.columnAtPoint(e.getPoint()));
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                geserHover(-1, -1);
+            }
+        });
+        tabel.addMouseMotionListener(new MouseAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                geserHover(tabel.rowAtPoint(e.getPoint()), tabel.columnAtPoint(e.getPoint()));
+            }
+        });
+
+        tabel.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke("ENTER"), "booking");
+        tabel.getActionMap().put("booking", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                bukaDialogBooking(tabel.getSelectedRow(), tabel.getSelectedColumn());
+            }
+        });
+    }
+
+    private JPanel buatLegenda() {
+        JPanel legenda = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        legenda.setOpaque(false);
+
+        for (StatusSlot status : StatusSlot.values()) {
+            JLabel chip = new JLabel(status.toString(), SwingConstants.CENTER);
+            chip.setOpaque(true);
+            chip.setBackground(latar(status));
+            chip.setForeground(teks(status));
+            chip.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Tema.BORDER),
+                    BorderFactory.createEmptyBorder(2, 10, 2, 10)));
+            legenda.add(chip);
+        }
+
+        return legenda;
+    }
+
+    private void geserHover(int baris, int kolom) {
+        if (baris == hoverBaris && kolom == hoverKolom) {
+            return;
+        }
+
+        hoverBaris = baris;
+        hoverKolom = kolom;
+        boolean bisaDipesan = baris >= 0 && kolom >= 1 && model.getValueAt(baris, kolom) == StatusSlot.TERSEDIA;
+        tabel.setCursor(Cursor.getPredefinedCursor(bisaDipesan ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+        tabel.repaint();
+    }
+
+    private void muatJadwal() {
+        LocalDate tanggal = (LocalDate) cmbTanggal.getSelectedItem();
 
         if (tanggal == null) {
             return;
         }
 
         btnMuatUlang.setEnabled(false);
-        btnBooking.setEnabled(false);
-
+        btnMuatUlang.setText("Memproses...");
         lblInfo.setText("Sedang memuat jadwal...");
-
+        lblInfo.setForeground(Tema.MUTED_FOREGROUND);
         model.setRowCount(0);
-        daftarSlot.clear();
+        kolomLapangan.clear();
+        tanggalTampil = null;
 
-        SwingWorker<Object[], Void> worker =
-                new SwingWorker<>() {
-
+        new SwingWorker<DataJadwal, Void>() {
             @Override
-            protected Object[] doInBackground()
-                    throws Exception {
-
-                List<Lapangan> daftarLapangan =
-                        lapanganService.getSemua(false);
-
-                List<Booking> daftarBooking =
-                        bookingService.getJadwal(tanggal);
-
-                return new Object[]{
-                    daftarLapangan,
-                    daftarBooking
-                };
+            protected DataJadwal doInBackground() throws Exception {
+                return new DataJadwal(tanggal, lapanganService.getSemua(false), bookingService.getJadwal(tanggal));
             }
 
             @Override
-            @SuppressWarnings("unchecked")
             protected void done() {
-
                 btnMuatUlang.setEnabled(true);
+                btnMuatUlang.setText("Muat ulang");
 
                 try {
+                    DataJadwal data = get();
 
-                    Object[] hasil = get();
-
-                    List<Lapangan> daftarLapangan =
-                            (List<Lapangan>) hasil[0];
-
-                    List<Booking> daftarBooking =
-                            (List<Booking>) hasil[1];
-
-                    tampilkanJadwal(
-                            daftarLapangan,
-                            daftarBooking
-                    );
-
+                    if (data.tanggal().equals(cmbTanggal.getSelectedItem())) {
+                        tampilkanJadwal(data);
+                    }
                 } catch (Exception ex) {
-
-                    Throwable penyebab = ex.getCause();
-
-                    String pesan = penyebab != null
-                            ? penyebab.getMessage()
-                            : ex.getMessage();
-
-                    lblInfo.setText(
-                            "Gagal memuat jadwal."
-                    );
-
-                    JOptionPane.showMessageDialog(
-                            JadwalPanel.this,
-                            pesan,
-                            "Kesalahan",
-                            JOptionPane.ERROR_MESSAGE
-                    );
+                    lblInfo.setText("Gagal memuat jadwal.");
+                    JOptionPane.showMessageDialog(JadwalPanel.this, ApiException.pesanUntuk(ex.getCause()), "Kesalahan",
+                            JOptionPane.ERROR_MESSAGE);
                 }
             }
+        }.execute();
+    }
+
+    private void tampilkanJadwal(DataJadwal data) {
+        JadwalHarian jadwal = new JadwalHarian(data.tanggal(), data.daftarBooking(), penyewa.getId(),
+                LocalDateTime.now(JadwalHarian.ZONA_WAKTU));
+        List<Lapangan> daftarLapangan = data.daftarLapangan();
+
+        Object[] judulKolom = new Object[daftarLapangan.size() + 1];
+        judulKolom[0] = "Jam";
+        for (int i = 0; i < daftarLapangan.size(); i++) {
+            judulKolom[i + 1] = daftarLapangan.get(i).getNama();
+        }
+
+        int jumlahJam = JadwalHarian.JAM_TERAKHIR - JadwalHarian.JAM_BUKA + 1;
+        Object[][] isiTabel = new Object[jumlahJam][judulKolom.length];
+
+        for (int baris = 0; baris < jumlahJam; baris++) {
+            int jam = JadwalHarian.JAM_BUKA + baris;
+            isiTabel[baris][0] = FormatIndonesia.jam(jam);
+
+            for (int i = 0; i < daftarLapangan.size(); i++) {
+                isiTabel[baris][i + 1] = jadwal.getStatus(daftarLapangan.get(i), jam);
+            }
+        }
+
+        model.setDataVector(isiTabel, judulKolom);
+        tabel.getColumnModel().getColumn(0).setMaxWidth(80);
+
+        kolomLapangan.clear();
+        kolomLapangan.addAll(daftarLapangan);
+        tanggalTampil = data.tanggal();
+
+        lblInfo.setText(kolomLapangan.isEmpty() ? "Belum ada lapangan aktif." : PETUNJUK);
+    }
+
+    /** Opens the booking dialog for a free slot; any other slot only explains itself in the status line. */
+    private void bukaDialogBooking(int baris, int kolom) {
+        if (baris < 0 || kolom < 1 || tanggalTampil == null) {
+            return;
+        }
+
+        int jam = JadwalHarian.JAM_BUKA + baris;
+        Lapangan lapangan = kolomLapangan.get(kolom - 1);
+        StatusSlot status = (StatusSlot) model.getValueAt(baris, kolom);
+        String slot = lapangan.getNama() + " " + FormatIndonesia.jam(jam);
+
+        switch (status) {
+            case TERISI -> beriInfo(slot + " sudah terisi. Pilih slot Tersedia.", true);
+            case MILIK_SENDIRI -> beriInfo(slot + " adalah booking kamu. Lihat detailnya di tab Riwayat.", false);
+            case LEWAT -> beriInfo(slot + " sudah lewat. Pilih jam berikutnya.", true);
+            case TERSEDIA -> {
+                beriInfo(PETUNJUK, false);
+
+                Window pemilik = SwingUtilities.getWindowAncestor(this);
+                BookingDialog dialog = new BookingDialog(pemilik, penyewa, lapangan, tanggalTampil, jam);
+                dialog.setLocationRelativeTo(this);
+                dialog.setVisible(true);
+
+                muatJadwal();
+            }
+        }
+    }
+
+    private void beriInfo(String pesan, boolean peringatan) {
+        lblInfo.setText(pesan);
+        lblInfo.setForeground(peringatan ? Tema.ERROR_TEKS : Tema.MUTED_FOREGROUND);
+    }
+
+    private static Color latar(StatusSlot status) {
+        return switch (status) {
+            case TERSEDIA -> Tema.CARD;
+            case TERISI, LEWAT -> Tema.MUTED;
+            case MILIK_SENDIRI -> Tema.PRIMARY;
         };
-
-        worker.execute();
     }
 
-    /**
-     * Membentuk slot jadwal setiap lapangan.
-     */
-    private void tampilkanJadwal(
-            List<Lapangan> daftarLapangan,
-            List<Booking> daftarBooking
-    ) {
+    private static Color teks(StatusSlot status) {
+        return switch (status) {
+            case TERSEDIA -> Tema.FOREGROUND;
+            case TERISI, LEWAT -> Tema.MUTED_FOREGROUND;
+            case MILIK_SENDIRI -> Tema.ON_PRIMARY;
+        };
+    }
 
-        model.setRowCount(0);
-        daftarSlot.clear();
+    private record DataJadwal(LocalDate tanggal, List<Lapangan> daftarLapangan, List<Booking> daftarBooking) {
+    }
 
-        LocalDate tanggal =
-                (LocalDate) cmbTanggal.getSelectedItem();
+    /** Colors a slot by its status (PRD 12.1); a chosen slot is green and a free slot under the mouse is blue. */
+    private final class RendererSlot extends DefaultTableCellRenderer {
 
-        LocalDateTime sekarang =
-                LocalDateTime.now(ZoneId.of("Asia/Jakarta"));
+        RendererSlot() {
+            setHorizontalAlignment(CENTER);
+        }
 
-        for (Lapangan lapangan : daftarLapangan) {
+        @Override
+        public Component getTableCellRendererComponent(JTable tabel, Object nilai, boolean dipilih, boolean fokus,
+                int baris, int kolom) {
+            super.getTableCellRendererComponent(tabel, nilai, false, false, baris, kolom);
+            setFont(getFont().deriveFont(Font.PLAIN));
 
-            for (int jam = 8; jam <= 22; jam++) {
+            if (!(nilai instanceof StatusSlot status)) {
+                setBackground(Tema.MUTED);
+                setForeground(Tema.FOREGROUND);
+                setFont(getFont().deriveFont(Font.BOLD));
 
-                boolean terisi = false;
-
-                for (Booking booking : daftarBooking) {
-
-                    if (
-                            booking.getLapangan().getId()
-                                    != lapangan.getId()
-                    ) {
-                        continue;
-                    }
-
-                    boolean bentrok =
-                            jam < booking.getJamSelesai()
-                            && jam + 1 > booking.getJamMulai();
-
-                    if (bentrok) {
-                        terisi = true;
-                        break;
-                    }
-                }
-
-                boolean lewat = Booking.jamSudahLewat(
-                        tanggal,
-                        jam,
-                        sekarang
-                );
-
-                String status = terisi
-                        ? "Terisi"
-                        : lewat ? "Lewat" : "Tersedia";
-
-                model.addRow(new Object[]{
-                    lapangan.getNama(),
-                    String.format("%02d.00", jam),
-                    status
-                });
-
-                daftarSlot.add(
-                        new SlotJadwal(
-                                lapangan,
-                                jam,
-                                terisi,
-                                lewat
-                        )
-                );
+                return this;
             }
-        }
 
-        lblInfo.setText(
-                "Tanggal: "
-                + ((LocalDate) cmbTanggal.getSelectedItem())
-                        .format(FORMAT_TANGGAL)
-                + " | "
-                + daftarSlot.size()
-                + " slot ditampilkan."
-        );
+            boolean bisaDipesan = status == StatusSlot.TERSEDIA;
 
-        btnBooking.setEnabled(!daftarSlot.isEmpty());
-    }
+            if (dipilih) {
+                setBackground(Tema.ACCENT);
+                setForeground(Tema.ON_ACCENT);
+            } else if (bisaDipesan && baris == hoverBaris && kolom == hoverKolom) {
+                setBackground(Tema.SECONDARY);
+                setForeground(Tema.ON_PRIMARY);
+            } else {
+                setBackground(latar(status));
+                setForeground(teks(status));
+            }
 
-    /**
-     * Membuka BookingDialog untuk slot yang dipilih.
-     */
-    private void bukaDialogBooking() {
+            if (status == StatusSlot.MILIK_SENDIRI) {
+                setFont(getFont().deriveFont(Font.BOLD));
+            }
 
-        int baris = tabel.getSelectedRow();
-
-        if (baris < 0) {
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Pilih slot jadwal terlebih dahulu.",
-                    "Informasi",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
-
-            return;
-        }
-
-        SlotJadwal slot = daftarSlot.get(
-                tabel.convertRowIndexToModel(baris)
-        );
-
-        if (slot.isTerisi()) {
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Slot tersebut sudah terisi.",
-                    "Slot Tidak Tersedia",
-                    JOptionPane.WARNING_MESSAGE
-            );
-
-            return;
-        }
-
-        if (slot.isLewat()) {
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Jam tersebut sudah lewat.",
-                    "Slot Tidak Tersedia",
-                    JOptionPane.WARNING_MESSAGE
-            );
-
-            return;
-        }
-
-        LocalDate tanggal =
-                (LocalDate) cmbTanggal.getSelectedItem();
-
-        Window owner =
-                javax.swing.SwingUtilities.getWindowAncestor(this);
-
-        BookingDialog dialog = new BookingDialog(
-                owner,
-                penyewa,
-                slot.getLapangan(),
-                tanggal,
-                slot.getJamMulai()
-        );
-
-        dialog.setLocationRelativeTo(this);
-        dialog.setVisible(true);
-
-        // Memuat ulang jadwal setelah dialog ditutup
-        muatJadwal();
-    }
-
-    /**
-     * Representasi satu slot jadwal.
-     */
-    private static class SlotJadwal {
-
-        private final Lapangan lapangan;
-        private final int jamMulai;
-        private final boolean terisi;
-        private final boolean lewat;
-
-        public SlotJadwal(
-                Lapangan lapangan,
-                int jamMulai,
-                boolean terisi,
-                boolean lewat
-        ) {
-            this.lapangan = lapangan;
-            this.jamMulai = jamMulai;
-            this.terisi = terisi;
-            this.lewat = lewat;
-        }
-
-        public Lapangan getLapangan() {
-            return lapangan;
-        }
-
-        public int getJamMulai() {
-            return jamMulai;
-        }
-
-        public boolean isTerisi() {
-            return terisi;
-        }
-
-        public boolean isLewat() {
-            return lewat;
+            return this;
         }
     }
 }

@@ -2,36 +2,38 @@
 package com.lapangin.view;
 
 import com.lapangin.model.Booking;
+import com.lapangin.model.FormatIndonesia;
 import com.lapangin.model.StatusBooking;
 import com.lapangin.service.ApiClient;
 import com.lapangin.service.BookingService;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.text.NumberFormat;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
 
 public class SemuaBookingPanel extends JPanel {
 
+    private static final int KOLOM_ID = 0;
+    private static final int KOLOM_TOTAL = 5;
+    private static final int KOLOM_STATUS = 6;
+
     private final BookingService bookingService;
 
     private final JComboBox<LocalDate> cmbTanggal =
-            new JComboBox<>();
+            Tema.pilihanTanggal(7);
 
     private final DefaultTableModel model =
             new DefaultTableModel(
@@ -58,73 +60,62 @@ public class SemuaBookingPanel extends JPanel {
     private final JTable tabel = new JTable(model);
 
     private final JButton btnMuatUlang =
-            new JButton("Muat Ulang");
+            new JButton("Muat ulang");
 
     private final JButton btnBatalkan =
             new JButton("Batalkan");
 
-    private final DateTimeFormatter FORMAT_TANGGAL =
-            DateTimeFormatter.ofPattern("dd-MM-yyyy");
-
-    private final NumberFormat FORMAT_RUPIAH =
-            NumberFormat.getCurrencyInstance(
-                    new Locale("id", "ID")
-            );
+    private final JLabel lblInfo = new JLabel(" ");
 
     private List<Booking> daftarBooking =
             new ArrayList<>();
 
     public SemuaBookingPanel() {
-        super(new BorderLayout(10, 10));
+        super(new BorderLayout(0, 10));
 
         this.bookingService =
                 new BookingService(new ApiClient());
 
+        setBorder(BorderFactory.createEmptyBorder(Tema.JARAK, Tema.JARAK, Tema.JARAK, Tema.JARAK));
+
         // Bagian atas: pilihan tanggal
-        JPanel atas = new JPanel(
-                new FlowLayout(FlowLayout.LEFT)
+        JPanel kiri = new JPanel(
+                new FlowLayout(FlowLayout.LEFT, 8, 0)
         );
 
-        atas.add(new JLabel("Tanggal:"));
+        kiri.setOpaque(false);
+        kiri.add(new JLabel("Tanggal:"));
+        kiri.add(cmbTanggal);
 
-        LocalDate hariIni = LocalDate.now();
+        JPanel atas = new JPanel(new BorderLayout());
 
-        for (int i = 0; i <= 7; i++) {
-            cmbTanggal.addItem(hariIni.plusDays(i));
-        }
-
-        cmbTanggal.setRenderer(
-                (list, value, index, selected, focus) -> {
-
-                    JLabel label = new JLabel();
-
-                    if (value != null) {
-                        label.setText(
-                                value.format(FORMAT_TANGGAL)
-                        );
-                    }
-
-                    return label;
-                }
-        );
-
-        atas.add(cmbTanggal);
-        atas.add(btnMuatUlang);
+        atas.setOpaque(false);
+        atas.add(kiri, BorderLayout.WEST);
+        atas.add(btnMuatUlang, BorderLayout.EAST);
 
         // Bagian bawah: tombol pembatalan
-        JPanel bawah = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT)
-        );
+        Tema.bahaya(btnBatalkan);
+        lblInfo.setForeground(Tema.MUTED_FOREGROUND);
 
-        bawah.add(btnBatalkan);
+        JPanel bawah = new JPanel(new BorderLayout(Tema.JARAK, 0));
+
+        bawah.setOpaque(false);
+        bawah.add(lblInfo, BorderLayout.CENTER);
+        bawah.add(btnBatalkan, BorderLayout.EAST);
 
         add(atas, BorderLayout.NORTH);
-        add(new JScrollPane(tabel), BorderLayout.CENTER);
+        add(Tema.gulir(tabel), BorderLayout.CENTER);
         add(bawah, BorderLayout.SOUTH);
 
         tabel.setSelectionMode(
                 javax.swing.ListSelectionModel.SINGLE_SELECTION
         );
+
+        Tema.gayaTabel(tabel);
+        Tema.tampilkanStatus(tabel, KOLOM_STATUS);
+        Tema.rataKanan(tabel, KOLOM_TOTAL);
+        Tema.aturLebar(tabel, 50, 150, 130, 110, 120, 120, 200);
+        tabel.getColumnModel().getColumn(KOLOM_ID).setMaxWidth(60);
 
         btnBatalkan.setEnabled(false);
 
@@ -171,12 +162,9 @@ public class SemuaBookingPanel extends JPanel {
         int barisModel =
                 tabel.convertRowIndexToModel(baris);
 
-        Object status =
-                model.getValueAt(barisModel, 6);
-
         btnBatalkan.setEnabled(
-                StatusBooking.MENUNGGU_BAYAR.name()
-                        .equals(status)
+                model.getValueAt(barisModel, KOLOM_STATUS)
+                        == StatusBooking.MENUNGGU_BAYAR
         );
     }
 
@@ -194,6 +182,7 @@ public class SemuaBookingPanel extends JPanel {
 
         aturTombol(false);
 
+        lblInfo.setText("Memuat booking...");
         model.setRowCount(0);
         daftarBooking.clear();
 
@@ -236,8 +225,7 @@ public class SemuaBookingPanel extends JPanel {
 
                 } finally {
 
-                    btnMuatUlang.setEnabled(true);
-                    btnBatalkan.setEnabled(false);
+                    aturTombol(true);
                 }
             }
         };
@@ -256,38 +244,25 @@ public class SemuaBookingPanel extends JPanel {
 
         for (Booking booking : daftar) {
 
-            String namaPenyewa =
-                    booking.getPenyewa().getNama();
-
-            String namaLapangan =
-                    booking.getLapangan().getNama();
-
-            String tanggal =
-                    booking.getTanggal().format(
-                            FORMAT_TANGGAL
-                    );
-
-            String jam = String.format(
-                    "%02d.00 - %02d.00",
-                    booking.getJamMulai(),
-                    booking.getJamSelesai()
-            );
-
-            String total =
-                    FORMAT_RUPIAH.format(
-                            booking.getTotal()
-                    );
-
             model.addRow(new Object[]{
                 booking.getId(),
-                namaPenyewa,
-                namaLapangan,
-                tanggal,
-                jam,
-                total,
-                booking.getStatus().name()
+                booking.getPenyewa().getNama(),
+                booking.getLapangan().getNama(),
+                FormatIndonesia.tanggalSingkat(booking.getTanggal()),
+                FormatIndonesia.rentangJam(
+                        booking.getJamMulai(),
+                        booking.getJamSelesai()
+                ),
+                FormatIndonesia.rupiah(booking.getTotal()),
+                booking.getStatus()
             });
         }
+
+        lblInfo.setText(
+                daftar.isEmpty()
+                        ? "Belum ada booking pada tanggal ini."
+                        : "Pilih booking yang menunggu bayar untuk membatalkannya."
+        );
     }
 
     /**
@@ -336,6 +311,7 @@ public class SemuaBookingPanel extends JPanel {
         }
 
         aturTombol(false);
+        btnBatalkan.setText("Memproses...");
 
         SwingWorker<Boolean, Void> worker =
                 new SwingWorker<>() {
@@ -409,7 +385,12 @@ public class SemuaBookingPanel extends JPanel {
     private void aturTombol(boolean aktif) {
 
         btnMuatUlang.setEnabled(aktif);
+        btnMuatUlang.setText(aktif ? "Muat ulang" : "Memproses...");
         btnBatalkan.setEnabled(false);
+
+        if (aktif) {
+            btnBatalkan.setText("Batalkan");
+        }
     }
 
     /**

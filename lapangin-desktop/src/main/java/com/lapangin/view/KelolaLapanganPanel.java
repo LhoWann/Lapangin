@@ -1,5 +1,6 @@
 package com.lapangin.view;
 
+import com.lapangin.model.FormatIndonesia;
 import com.lapangin.model.Lapangan;
 import com.lapangin.model.LapanganFutsal;
 import com.lapangin.model.LapanganBadminton;
@@ -13,7 +14,6 @@ import java.awt.FlowLayout;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 
 import javax.swing.BorderFactory;
@@ -21,7 +21,6 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
@@ -35,6 +34,8 @@ import javax.swing.table.DefaultTableModel;
  * Owner: Adhinda Dwi Rahmadilla (F2).
  */
 public class KelolaLapanganPanel extends JPanel {
+
+    private static final int KOLOM_HARGA = 2;
 
     private final LapanganService lapanganService =
             new LapanganService(new ApiClient());
@@ -85,15 +86,12 @@ public class KelolaLapanganPanel extends JPanel {
         );
 
         // Pengaturan tabel
-        tabel.setRowHeight(34);
-        tabel.setFillsViewportHeight(true);
+        Tema.gayaTabel(tabel);
+        Tema.rataKanan(tabel, KOLOM_HARGA);
 
         tabel.setSelectionMode(
                 ListSelectionModel.SINGLE_SELECTION
         );
-
-        tabel.getTableHeader()
-                .setReorderingAllowed(false);
 
         tabel.getColumnModel()
                 .getColumn(0).setPreferredWidth(180);
@@ -110,22 +108,24 @@ public class KelolaLapanganPanel extends JPanel {
         tabel.getColumnModel()
                 .getColumn(4).setPreferredWidth(90);
 
-        JScrollPane scrollPane =
-                new JScrollPane(tabel);
-
-        add(scrollPane, BorderLayout.CENTER);
+        add(Tema.gulir(tabel), BorderLayout.CENTER);
 
         // Panel tombol
+        Tema.utama(btnTambah);
+        lblStatus.setForeground(Tema.MUTED_FOREGROUND);
+
         JPanel tombol = new JPanel(
                 new FlowLayout(FlowLayout.RIGHT, 8, 0)
         );
 
+        tombol.setOpaque(false);
         tombol.add(btnTambah);
         tombol.add(btnUbah);
         tombol.add(btnStatus);
 
         JPanel bawah = new JPanel(new BorderLayout());
 
+        bawah.setOpaque(false);
         bawah.add(lblStatus, BorderLayout.CENTER);
         bawah.add(tombol, BorderLayout.EAST);
 
@@ -233,16 +233,10 @@ public class KelolaLapanganPanel extends JPanel {
 
         for (Lapangan lapangan : daftarLapangan) {
 
-            String harga = String.format(
-                    Locale.forLanguageTag("id-ID"),
-                    "Rp%,.0f",
-                    lapangan.getHargaPerJam()
-            );
-
             modelTabel.addRow(new Object[]{
                 lapangan.getNama(),
                 lapangan.getJenis(),
-                harga,
+                FormatIndonesia.rupiah(lapangan.getHargaPerJam()),
                 infoKhusus(lapangan),
                 lapangan.isAktif()
                         ? "Aktif"
@@ -320,10 +314,12 @@ public class KelolaLapanganPanel extends JPanel {
         if (lapangan != null && !lapangan.isAktif()) {
 
             btnStatus.setText("Aktifkan");
+            Tema.utama(btnStatus);
 
         } else {
 
             btnStatus.setText("Nonaktifkan");
+            Tema.bahaya(btnStatus);
         }
     }
 

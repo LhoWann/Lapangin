@@ -1,66 +1,56 @@
-
 package com.lapangin.view;
 
 import com.lapangin.model.Booking;
+import com.lapangin.model.FormatIndonesia;
 import com.lapangin.model.Lapangan;
+import com.lapangin.model.LapanganFutsal;
 import com.lapangin.model.Penyewa;
+import com.lapangin.model.StatusBooking;
 import com.lapangin.service.ApiClient;
 import com.lapangin.service.ApiException;
 import com.lapangin.service.BookingService;
 
+import java.awt.Component;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.Window;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.text.NumberFormat;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingWorker;
 
-public class BookingDialog extends javax.swing.JDialog {
+/**
+ * Booking dialog (PRD S4): shows the chosen slot, lets the renter pick a duration and previews the total.
+ */
+public class BookingDialog extends JDialog {
+
+    private static final int JAM_TUTUP = 23;
+    private static final int DURASI_MAKSIMAL = 3;
 
     private final Penyewa penyewa;
     private final Lapangan lapangan;
     private final LocalDate tanggal;
     private final int jamMulai;
 
-    private final BookingService bookingService =
-            new BookingService(new ApiClient());
+    private final BookingService bookingService = new BookingService(new ApiClient());
+    private final JComboBox<Integer> cmbDurasi = new JComboBox<>();
+    private final JLabel lblJamSelesai = new JLabel();
+    private final JLabel lblTotal = new JLabel("Rp0");
+    private final JLabel lblTarifMalam = new JLabel(" ");
+    private final JLabel lblInfo = new JLabel(" ");
+    private final JButton btnBooking = new JButton("Booking");
+    private final JButton btnBatal = new JButton("Batal");
 
-    private final JComboBox<Integer> cmbDurasi =
-            new JComboBox<>();
-
-    private final JLabel lblTotal =
-            new JLabel("Rp0");
-
-    private final JLabel lblInfo =
-            new JLabel(" ");
-
-    private final JButton btnBooking =
-            new JButton("Booking");
-
-    private final JButton btnBatal =
-            new JButton("Batal");
-
-    private final NumberFormat formatRupiah =
-            NumberFormat.getCurrencyInstance(
-                    new Locale("id", "ID")
-            );
-
-    public BookingDialog(
-            Window owner,
-            Penyewa penyewa,
-            Lapangan lapangan,
-            LocalDate tanggal,
-            int jamMulai
-    ) {
+    public BookingDialog(Window owner, Penyewa penyewa, Lapangan lapangan, LocalDate tanggal, int jamMulai) {
         super(owner, "Booking Lapangan", ModalityType.APPLICATION_MODAL);
 
         this.penyewa = penyewa;
@@ -70,62 +60,47 @@ public class BookingDialog extends javax.swing.JDialog {
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
-        // Membuat form
-        FormPanel form = new FormPanel();
-
-        // Informasi booking
-        JLabel lblLapangan = new JLabel(lapangan.getInfo());
-
-        JLabel lblTanggal = new JLabel(
-                tanggal.format(
-                        DateTimeFormatter.ofPattern("dd-MM-yyyy")
-                )
-        );
-
-        JLabel lblJam = new JLabel(
-                String.format("%02d.00", jamMulai)
-        );
-
-        form.tambahBaris("Informasi Lapangan", lblLapangan);
-        form.tambahBaris("Tanggal", lblTanggal);
-        form.tambahBaris("Jam Mulai", lblJam);
-
-        // Pilihan durasi booking
-        for (int durasi = 1; durasi <= 3; durasi++) {
-            if (jamMulai + durasi <= 23) {
-                cmbDurasi.addItem(durasi);
+        for (int durasi = 1; durasi <= DURASI_MAKSIMAL && jamMulai + durasi <= JAM_TUTUP; durasi++) {
+            cmbDurasi.addItem(durasi);
+        }
+        cmbDurasi.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object nilai, int indeks, boolean dipilih,
+                    boolean fokus) {
+                return super.getListCellRendererComponent(list, nilai + " jam", indeks, dipilih, fokus);
             }
+        });
+
+        String namaLapangan = lapangan.getNama() + " (" + lapangan.getJenis() + ")";
+        if (lapangan instanceof LapanganFutsal futsal) {
+            namaLapangan += " " + futsal.getJenisRumput();
         }
 
+        lblTotal.setFont(lblTotal.getFont().deriveFont(Font.BOLD, 20f));
+        lblInfo.putClientProperty("FlatLaf.styleClass", "small");
+
+        FormPanel form = new FormPanel();
+        form.tambahBaris("Lapangan", new JLabel(namaLapangan));
+        form.tambahBaris("Tanggal", new JLabel(FormatIndonesia.tanggal(tanggal)));
+        form.tambahBaris("Jam mulai", new JLabel(FormatIndonesia.jam(jamMulai)));
         form.tambahBaris("Durasi", cmbDurasi);
-
-        // Total harga
-        lblTotal.setText("Rp0");
-        form.tambahBaris("Total Harga", lblTotal);
-
-        // Pesan informasi
+        form.tambahBaris("Jam selesai", lblJamSelesai);
+        form.tambahBaris("Total", lblTotal);
+        form.tambahError(lblTarifMalam);
+        lblTarifMalam.setForeground(Tema.MUTED_FOREGROUND);
         form.tambahPenuh(lblInfo, 6);
 
-        // Tombol
-        JPanel panelTombol =
-                new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-
+        Tema.utama(btnBooking);
+        JPanel panelTombol = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         panelTombol.add(btnBatal);
         panelTombol.add(btnBooking);
-
         form.tambahPenuh(panelTombol, 10);
 
         setContentPane(form);
 
-        // Event pilihan durasi
         cmbDurasi.addActionListener(e -> hitungTotal());
-
-        // Event tombol
         btnBatal.addActionListener(e -> dispose());
         btnBooking.addActionListener(e -> prosesBooking());
-
-        // Mengatur tampilan
-        formatRupiah.setMaximumFractionDigits(0);
 
         hitungTotal();
 
@@ -136,82 +111,51 @@ public class BookingDialog extends javax.swing.JDialog {
         setLocationRelativeTo(owner);
     }
 
-    /**
-     * Menghitung total harga berdasarkan durasi.
-     */
     private void hitungTotal() {
         Integer durasi = (Integer) cmbDurasi.getSelectedItem();
 
         if (durasi == null) {
             lblTotal.setText("Tidak tersedia");
+            lblJamSelesai.setText("-");
             btnBooking.setEnabled(false);
             return;
         }
 
-        Booking booking = new Booking(
-                penyewa,
-                lapangan,
-                tanggal,
-                jamMulai,
-                durasi
-        );
+        Booking booking = new Booking(penyewa, lapangan, tanggal, jamMulai, durasi);
+        boolean tarifMalam = lapangan instanceof LapanganFutsal futsal && futsal.memuatTarifMalam(jamMulai, durasi);
 
-        lblTotal.setText(
-                formatRupiah.format(booking.getTotal())
-        );
-
+        lblJamSelesai.setText(FormatIndonesia.jam(jamMulai + durasi));
+        lblTotal.setText(FormatIndonesia.rupiah(booking.getTotal()));
+        lblTarifMalam.setText(tarifMalam ? "termasuk tarif malam" : " ");
         btnBooking.setEnabled(true);
     }
 
-    /**
-     * Memeriksa bentrok dan menyimpan booking.
-     */
     private void prosesBooking() {
         Integer durasi = (Integer) cmbDurasi.getSelectedItem();
 
         if (durasi == null) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Silakan pilih durasi booking.",
-                    "Peringatan",
-                    JOptionPane.WARNING_MESSAGE
-            );
+            tampilkanError("Silakan pilih durasi booking.");
             return;
         }
 
-        Booking bookingBaru = new Booking(
-                penyewa,
-                lapangan,
-                tanggal,
-                jamMulai,
-                durasi
-        );
+        Booking bookingBaru = new Booking(penyewa, lapangan, tanggal, jamMulai, durasi);
 
         setSibuk(true);
-
+        lblInfo.setForeground(Tema.MUTED_FOREGROUND);
         lblInfo.setText("Sedang memeriksa jadwal...");
 
         new SwingWorker<Boolean, Void>() {
 
             @Override
             protected Boolean doInBackground() throws Exception {
+                List<Booking> daftarBooking = bookingService.getJadwal(tanggal);
 
-                // Mengambil jadwal terbaru dari server
-                List<Booking> daftarBooking =
-                        bookingService.getJadwal(tanggal);
-
-                // Memeriksa kemungkinan bentrok
                 for (Booking bookingLama : daftarBooking) {
-
                     if (bookingBaru.bentrokDengan(bookingLama)) {
-                        throw new IllegalStateException(
-                                "Jadwal sudah dipesan. "
-                                + "Silakan pilih jam atau durasi lain."
-                        );
+                        throw new IllegalStateException("Jadwal sudah dipesan. Silakan pilih jam atau durasi lain.");
                     }
                 }
 
-                // Menyimpan booking ke server
                 return bookingService.simpan(bookingBaru);
             }
 
@@ -220,64 +164,38 @@ public class BookingDialog extends javax.swing.JDialog {
                 setSibuk(false);
 
                 try {
-                    boolean berhasil = get();
-
-                    if (berhasil) {
-                        JOptionPane.showMessageDialog(
-                                BookingDialog.this,
-                                "Booking berhasil dibuat!\n"
-                                + "Status: MENUNGGU_BAYAR",
-                                "Booking Berhasil",
-                                JOptionPane.INFORMATION_MESSAGE
-                        );
-
+                    if (get()) {
+                        JOptionPane.showMessageDialog(BookingDialog.this,
+                                "Booking berhasil dibuat!\nStatus: " + StatusBooking.MENUNGGU_BAYAR.getLabel()
+                                        + ". Bayar lewat tab Riwayat.",
+                                "Booking Berhasil", JOptionPane.INFORMATION_MESSAGE);
                         dispose();
                     }
-
                 } catch (InterruptedException e) {
-
                     Thread.currentThread().interrupt();
-
-                    lblInfo.setText("Proses booking terhenti.");
-
+                    tampilkanError("Proses booking terhenti.");
                 } catch (ExecutionException e) {
-
                     Throwable penyebab = e.getCause();
+                    String pesan = penyebab instanceof ApiException ? ApiException.pesanUntuk(penyebab)
+                            : penyebab.getMessage();
 
-                    String pesan;
-
-                    if (penyebab instanceof ApiException) {
-                        pesan = ApiException.pesanUntuk(penyebab);
-                    } else {
-                        pesan = penyebab.getMessage();
-                    }
-
-                    JOptionPane.showMessageDialog(
-                            BookingDialog.this,
-                            pesan == null
-                                    ? "Terjadi kesalahan saat booking."
-                                    : pesan,
-                            "Booking Gagal",
-                            JOptionPane.WARNING_MESSAGE
-                    );
-
-                    lblInfo.setText("Booking gagal. Silakan coba lagi.");
+                    tampilkanError(pesan == null ? "Terjadi kesalahan saat booking." : pesan);
                 }
             }
-
         }.execute();
     }
 
-    /**
-     * Mengatur kondisi tombol ketika proses berlangsung.
-     */
+    private void tampilkanError(String pesan) {
+        lblInfo.setForeground(Tema.ERROR_TEKS);
+        lblInfo.setText("<html><body style='width:280px'>" + pesan.replace("&", "&amp;").replace("<", "&lt;")
+                + "</body></html>");
+        pack();
+    }
+
     private void setSibuk(boolean sibuk) {
         btnBooking.setEnabled(!sibuk);
         btnBatal.setEnabled(!sibuk);
         cmbDurasi.setEnabled(!sibuk);
-
-        btnBooking.setText(
-                sibuk ? "Memproses..." : "Booking"
-        );
+        btnBooking.setText(sibuk ? "Memproses..." : "Booking");
     }
 }

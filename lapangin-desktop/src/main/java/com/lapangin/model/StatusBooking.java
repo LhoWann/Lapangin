@@ -5,8 +5,19 @@ package com.lapangin.model;
  * {@code StatusBooking.valueOf(json.get("status").getAsString())} works directly.
  */
 public enum StatusBooking {
-    MENUNGGU_BAYAR,
-    MENUNGGU_KONFIRMASI,
-    LUNAS,
-    DIBATALKAN
+    MENUNGGU_BAYAR("Menunggu bayar"),
+    MENUNGGU_KONFIRMASI("Menunggu konfirmasi"),
+    LUNAS("LUNAS"),
+    DIBATALKAN("Dibatalkan");
+
+    private final String label;
+
+    StatusBooking(String label) {
+        this.label = label;
+    }
+
+    /** Text for the screens; {@link #name()} stays the database value. */
+    public String getLabel() {
+        return label;
+    }
 }

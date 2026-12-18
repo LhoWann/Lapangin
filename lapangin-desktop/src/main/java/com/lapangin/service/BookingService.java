@@ -26,7 +26,8 @@ public class BookingService {
     }
 
     /**
-     * Mengambil booking aktif berdasarkan tanggal.
+     * Mengambil booking aktif berdasarkan tanggal. Penyewa pada setiap booking hanya berisi id (tanpa nama),
+     * cukup untuk mengenali booking milik sendiri.
      */
     public List<Booking> getJadwal(LocalDate tanggal)
             throws IOException, InterruptedException {
@@ -41,7 +42,11 @@ public class BookingService {
         for (JsonElement elemen : data) {
             JsonObject row = elemen.getAsJsonObject();
 
-            Booking booking = buatBookingDariJson(row, null);
+            Penyewa pemilik = row.has("user_id")
+                    ? new Penyewa(row.get("user_id").getAsInt(), "", "", "")
+                    : null;
+
+            Booking booking = buatBookingDariJson(row, pemilik);
             daftarBooking.add(booking);
         }
 

@@ -17,6 +17,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
 import javax.swing.SwingWorker;
 
 public class RegisterFrame extends JFrame {
@@ -38,7 +39,13 @@ public class RegisterFrame extends JFrame {
         super("Lapangin - Registrasi Penyewa");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
+        JLabel judul = new JLabel("BUAT AKUN PENYEWA", SwingConstants.CENTER);
+        judul.setFont(Tema.fontJudul(30f));
+        judul.setForeground(Tema.PRIMARY);
+        lblUmum.setForeground(Tema.ERROR_TEKS);
+
         FormPanel form = new FormPanel();
+        form.tambahPenuh(judul, 0);
         tambahField(form, AuthService.FIELD_NAMA, "Nama Lengkap", txtNama);
         tambahField(form, AuthService.FIELD_USERNAME, "Username", txtUsername);
         tambahField(form, AuthService.FIELD_PASSWORD, "Password", txtPassword);
@@ -80,7 +87,8 @@ public class RegisterFrame extends JFrame {
         String username = txtUsername.getText().trim();
         String password = new String(txtPassword.getPassword());
         String noHp = txtNoHp.getText().trim();
-        Map<String, String> salah = AuthService.validasiRegistrasi(nama, username, password, new String(txtKonfirmasi.getPassword()), noHp);
+        String konfirmasi = new String(txtKonfirmasi.getPassword());
+        Map<String, String> salah = AuthService.validasiRegistrasi(nama, username, password, konfirmasi, noHp);
         tampilkanError(salah);
         if (!salah.isEmpty()) {
             return;
@@ -97,13 +105,14 @@ public class RegisterFrame extends JFrame {
                 setSibuk(false);
                 try {
                     get();
-                    JOptionPane.showMessageDialog(RegisterFrame.this, "Registrasi berhasil. Silakan login.", "Berhasil", JOptionPane.INFORMATION_MESSAGE);
+                    JOptionPane.showMessageDialog(
+                            RegisterFrame.this, "Registrasi berhasil. Silakan login.", "Berhasil", JOptionPane.INFORMATION_MESSAGE);
                     dispose();
                 } catch (ExecutionException e) {
                     if (e.getCause() instanceof ApiException api && api.getKode() == 409) {
                         tampilkanError(Map.of(AuthService.FIELD_USERNAME, api.getMessage()));
                     } else {
-                        lblUmum.setText("⚠ " + ApiException.pesanUntuk(e.getCause()));
+                        lblUmum.setText(ApiException.pesanUntuk(e.getCause()));
                     }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -116,7 +125,7 @@ public class RegisterFrame extends JFrame {
         lblUmum.setText(" ");
         for (String nama : field.keySet()) {
             String pesan = salah.get(nama);
-            error.get(nama).setText(pesan == null ? " " : "⚠ " + pesan);
+            error.get(nama).setText(pesan == null ? " " : pesan);
             field.get(nama).putClientProperty("JComponent.outline", pesan == null ? null : "error");
         }
     }

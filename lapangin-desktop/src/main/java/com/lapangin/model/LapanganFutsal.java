@@ -27,6 +27,11 @@ public class LapanganFutsal extends Lapangan {
         return "Futsal";
     }
 
+    /** True when at least one booked hour starts at 18.00 or later. */
+    public boolean memuatTarifMalam(int jamMulai, int durasi) {
+        return jamMulai + durasi > JAM_MALAM;
+    }
+
     @Override
     public double hitungHarga(int jamMulai, int durasi) {
         double total = 0;
