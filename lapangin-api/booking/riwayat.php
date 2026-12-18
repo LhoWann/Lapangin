@@ -40,6 +40,9 @@ try {
             l.nama AS nama_lapangan,
             l.jenis AS jenis_lapangan,
             l.harga_per_jam,
+            l.jenis_rumput,
+            l.nomor_court,
+            l.full_court,
             l.aktif
         FROM booking b
         JOIN lapangan l ON l.id = b.lapangan_id

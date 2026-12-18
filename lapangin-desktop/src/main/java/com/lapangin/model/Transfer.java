@@ -1,4 +1,3 @@
-
 package com.lapangin.model;
 
 /**
@@ -7,12 +6,16 @@ package com.lapangin.model;
  */
 public class Transfer implements Pembayaran {
 
-    private String namaBank;
-    private String noReferensi;
+    private final String namaBank;
+    private final String noReferensi;
 
     public Transfer(String namaBank, String noReferensi) {
-        this.namaBank = namaBank;
-        this.noReferensi = noReferensi;
+
+        this.namaBank = namaBank == null
+                ? "" : namaBank.trim();
+
+        this.noReferensi = noReferensi == null
+                ? "" : noReferensi.trim();
     }
 
     public String getNamaBank() {
@@ -26,15 +29,23 @@ public class Transfer implements Pembayaran {
     @Override
     public boolean prosesBayar(double total) {
 
-        // Nama bank tidak boleh kosong
-        if (namaBank == null || namaBank.trim().isEmpty()) {
+        // Validasi total pembayaran
+        if (!Double.isFinite(total) || total < 0) {
+            return false;
+        }
+
+        // Nama bank wajib diisi, maksimal 30 karakter
+        if (namaBank.isEmpty()
+                || namaBank.length() > 30) {
+
             return false;
         }
 
         // Nomor referensi minimal 6 karakter
-        // setelah spasi depan dan belakang dihilangkan
-        if (noReferensi == null
-                || noReferensi.trim().length() < 6) {
+        // dan maksimal 50 karakter
+        if (noReferensi.length() < 6
+                || noReferensi.length() > 50) {
+
             return false;
         }
 
@@ -48,6 +59,7 @@ public class Transfer implements Pembayaran {
 
     @Override
     public StatusBooking getStatusSetelahBayar() {
+
         // Transfer harus menunggu konfirmasi admin
         return StatusBooking.MENUNGGU_KONFIRMASI;
     }
