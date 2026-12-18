@@ -1,7 +1,7 @@
 <?php
 // GET booking/jadwal.php?tanggal=2026-12-03
 // Menampilkan booking yang tidak dibatalkan pada tanggal tertentu
-// Tanpa nama penyewa untuk menjaga privasi
+// Tanpa nama penyewa untuk menjaga privasi; user_id ada agar penyewa mengenali "Booking kamu"
 // Pemilik: Nisrina (F3)
 
 require_once __DIR__ . '/../helpers/response.php';
@@ -39,6 +39,7 @@ try {
         SELECT
             b.id,
             b.lapangan_id,
+            b.user_id,
             b.tanggal,
             b.jam_mulai,
             b.durasi,

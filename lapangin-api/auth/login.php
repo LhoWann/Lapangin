@@ -4,12 +4,14 @@ require_once __DIR__ . '/../config/database.php';
 
 wajibMethod('POST');
 $input = bacaInput();
-$username = trim($input['username'] ?? '');
+$username = $input['username'] ?? '';
 $password = $input['password'] ?? '';
 
-if ($username === '' || $password === '') {
+if (!is_string($username) || !is_string($password) || trim($username) === '' || $password === '') {
     kirimResponse('error', 'Username dan password wajib diisi', null, 400);
 }
+
+$username = trim($username);
 
 $stmt = $pdo->prepare('SELECT id, nama, username, password, no_hp, role FROM users WHERE username = ?');
 $stmt->execute([$username]);

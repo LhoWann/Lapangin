@@ -4,6 +4,7 @@
 // Pemilik: Nisrina (F3)
 
 require_once __DIR__ . '/../helpers/response.php';
+require_once __DIR__ . '/../helpers/harga.php';
 require_once __DIR__ . '/../config/database.php';
 
 wajibMethod('POST');
@@ -26,6 +27,7 @@ $durasi = filter_var($input['durasi'], FILTER_VALIDATE_INT);
 $total = filter_var($input['total'], FILTER_VALIDATE_FLOAT);
 
 if (
+    !is_string($input['tanggal']) ||
     $userId === false || $userId < 1 ||
     $lapanganId === false || $lapanganId < 1 ||
     $jamMulai === false ||
@@ -82,13 +84,31 @@ try {
 
     // 5. Pastikan lapangan tersedia dan kunci baris selama pengecekan
     $cekLapangan = $pdo->prepare(
-        "SELECT id FROM lapangan WHERE id = ? AND aktif = 1 FOR UPDATE"
+        "SELECT id, jenis, harga_per_jam, full_court FROM lapangan WHERE id = ? AND aktif = 1 FOR UPDATE"
     );
     $cekLapangan->execute([$lapanganId]);
+    $lapangan = $cekLapangan->fetch();
 
-    if (!$cekLapangan->fetch()) {
+    if (!$lapangan) {
         $pdo->rollBack();
         kirimResponse('error', 'Lapangan tidak ditemukan atau tidak aktif', null, 404);
+    }
+
+    // Pastikan penyewa terdaftar
+    $cekUser = $pdo->prepare("SELECT id FROM users WHERE id = ? AND role = 'penyewa'");
+    $cekUser->execute([$userId]);
+
+    if (!$cekUser->fetch()) {
+        $pdo->rollBack();
+        kirimResponse('error', 'Penyewa tidak ditemukan', null, 404);
+    }
+
+    // Harga dihitung ulang dari data lapangan; total dari klien hanya dicocokkan
+    $totalServer = hitungTotalBooking($lapangan, $jamMulai, $durasi);
+
+    if (abs($totalServer - $total) > 0.005) {
+        $pdo->rollBack();
+        kirimResponse('error', 'Harga lapangan berubah, muat ulang jadwal', null, 409);
     }
 
     // 6. Cek apakah jadwal bentrok dengan booking lain
@@ -126,7 +146,7 @@ try {
         $input['tanggal'],
         $jamMulai,
         $durasi,
-        $total
+        $totalServer
     ]);
 
     $bookingId = (int) $pdo->lastInsertId();

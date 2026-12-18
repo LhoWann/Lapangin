@@ -4,10 +4,18 @@ require_once __DIR__ . '/../config/database.php';
 
 wajibMethod('POST');
 $input = bacaInput();
-$nama = trim($input['nama'] ?? '');
-$username = trim($input['username'] ?? '');
+$nama = $input['nama'] ?? '';
+$username = $input['username'] ?? '';
 $password = $input['password'] ?? '';
-$noHp = trim($input['no_hp'] ?? '');
+$noHp = $input['no_hp'] ?? '';
+
+if (!is_string($nama) || !is_string($username) || !is_string($password) || !is_string($noHp)) {
+    kirimResponse('error', 'Data registrasi tidak valid', null, 400);
+}
+
+$nama = trim($nama);
+$username = trim($username);
+$noHp = trim($noHp);
 
 if ($nama === '' || mb_strlen($nama) > 100) {
     kirimResponse('error', 'Nama wajib diisi, maksimal 100 karakter', null, 400);
