@@ -38,6 +38,7 @@ class TemaTest {
             {Tema.FOREGROUND, Tema.BACKGROUND},
             {Tema.FOREGROUND, Tema.CARD},
             {Tema.FOREGROUND, Tema.MUTED},
+            {Tema.FOREGROUND, Tema.TARIF_MALAM},
             {Tema.MUTED_FOREGROUND, Tema.MUTED},
             {Tema.MUTED_FOREGROUND, Tema.BACKGROUND},
             {Tema.ERROR_TEKS, Tema.BACKGROUND},

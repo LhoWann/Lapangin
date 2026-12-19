@@ -5,6 +5,8 @@ import com.lapangin.model.FormatIndonesia;
 import com.lapangin.model.JadwalHarian;
 import com.lapangin.model.JadwalHarian.StatusSlot;
 import com.lapangin.model.Lapangan;
+import com.lapangin.model.LapanganBasket;
+import com.lapangin.model.LapanganFutsal;
 import com.lapangin.model.Penyewa;
 import com.lapangin.service.ApiClient;
 import com.lapangin.service.ApiException;
@@ -28,6 +30,8 @@ import java.util.List;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -35,21 +39,25 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTable;
+import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.border.Border;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 /**
- * Schedule of one date (PRD F3.1, S3): rows are hours, columns are active courts. Clicking a free slot opens the
- * booking dialog.
+ * Schedule of one date (PRD F3.1, S3): rows are hours, columns are active courts, optionally narrowed to one sport.
+ * Clicking a free slot opens the booking dialog.
  */
 public class JadwalPanel extends JPanel {
 
     private static final String PETUNJUK = "Klik slot \"Tersedia\" untuk booking.";
+    private static final String SEMUA = "Semua";
+    private static final List<String> JENIS_LAPANGAN = List.of(SEMUA, "Futsal", "Badminton", "Basket");
 
     private final Penyewa penyewa;
     private final BookingService bookingService;
@@ -64,10 +72,17 @@ public class JadwalPanel extends JPanel {
             return false;
         }
     };
-    private final JTable tabel = new JTable(model);
+    private final JTable tabel = new JTable(model) {
+        @Override
+        public String getToolTipText(MouseEvent e) {
+            return teksTooltip(rowAtPoint(e.getPoint()), columnAtPoint(e.getPoint()));
+        }
+    };
 
     private final List<Lapangan> kolomLapangan = new ArrayList<>();
     private LocalDate tanggalTampil;
+    private DataJadwal dataTerakhir;
+    private String jenisDipilih = SEMUA;
     private int hoverBaris = -1;
     private int hoverKolom = -1;
 
@@ -84,6 +99,22 @@ public class JadwalPanel extends JPanel {
         kiri.setOpaque(false);
         kiri.add(new JLabel("Tanggal:"));
         kiri.add(cmbTanggal);
+        kiri.add(Box.createHorizontalStrut(16));
+
+        ButtonGroup kelompokJenis = new ButtonGroup();
+        for (String jenis : JENIS_LAPANGAN) {
+            JToggleButton chip = new JToggleButton(jenis, jenis.equals(jenisDipilih));
+            chip.putClientProperty("JButton.buttonType", "roundRect");
+            chip.addActionListener(e -> {
+                jenisDipilih = jenis;
+
+                if (dataTerakhir != null) {
+                    tampilkanJadwal(dataTerakhir);
+                }
+            });
+            kelompokJenis.add(chip);
+            kiri.add(chip);
+        }
 
         JPanel atas = new JPanel(new BorderLayout());
         atas.setOpaque(false);
@@ -148,16 +179,26 @@ public class JadwalPanel extends JPanel {
         legenda.setOpaque(false);
 
         for (StatusSlot status : StatusSlot.values()) {
-            JLabel chip = new JLabel(status.toString(), SwingConstants.CENTER);
-            chip.setOpaque(true);
-            chip.setBackground(latar(status));
-            chip.setForeground(teks(status));
-            chip.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Tema.BORDER),
-                    BorderFactory.createEmptyBorder(2, 10, 2, 10)));
-            legenda.add(chip);
+            legenda.add(chipLegenda(status.toString(), latar(status), teks(status)));
         }
+        legenda.add(chipLegenda("Tarif malam", Tema.TARIF_MALAM, Tema.FOREGROUND));
 
         return legenda;
+    }
+
+    private static JLabel chipLegenda(String isi, Color warnaLatar, Color warnaTeks) {
+        JLabel chip = new JLabel(isi, SwingConstants.CENTER);
+        chip.setOpaque(true);
+        chip.setBackground(warnaLatar);
+        chip.setForeground(warnaTeks);
+        chip.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Tema.BORDER),
+                BorderFactory.createEmptyBorder(2, 10, 2, 10)));
+
+        return chip;
+    }
+
+    private boolean slotTersedia(int baris, int kolom) {
+        return baris >= 0 && kolom >= 1 && model.getValueAt(baris, kolom) == StatusSlot.TERSEDIA;
     }
 
     private void geserHover(int baris, int kolom) {
@@ -167,9 +208,36 @@ public class JadwalPanel extends JPanel {
 
         hoverBaris = baris;
         hoverKolom = kolom;
-        boolean bisaDipesan = baris >= 0 && kolom >= 1 && model.getValueAt(baris, kolom) == StatusSlot.TERSEDIA;
-        tabel.setCursor(Cursor.getPredefinedCursor(bisaDipesan ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+        tabel.setCursor(Cursor.getPredefinedCursor(slotTersedia(baris, kolom) ? Cursor.HAND_CURSOR
+                : Cursor.DEFAULT_CURSOR));
         tabel.repaint();
+    }
+
+    /** Tooltip of a free slot with its hour, court detail and price, so the renter sees the price before clicking. */
+    private String teksTooltip(int baris, int kolom) {
+        if (!slotTersedia(baris, kolom)) {
+            return null;
+        }
+
+        return rincianSlot(kolomLapangan.get(kolom - 1), JadwalHarian.JAM_BUKA + baris);
+    }
+
+    static String rincianSlot(Lapangan lapangan, int jam) {
+        String detail = "";
+
+        if (lapangan instanceof LapanganFutsal futsal) {
+            detail = " (" + futsal.getJenisRumput() + ")";
+        } else if (lapangan instanceof LapanganBasket basket) {
+            detail = basket.isFullCourt() ? " (full court)" : " (half court)";
+        }
+
+        return FormatIndonesia.rentangJam(jam, jam + 1) + " " + lapangan.getNama() + detail + ": "
+                + FormatIndonesia.rupiah(lapangan.hitungHarga(jam, 1)) + "/jam"
+                + (tarifMalam(lapangan, jam) ? ", tarif malam" : "");
+    }
+
+    private static boolean tarifMalam(Lapangan lapangan, int jam) {
+        return lapangan instanceof LapanganFutsal futsal && futsal.memuatTarifMalam(jam, 1);
     }
 
     private void muatJadwal() {
@@ -186,6 +254,7 @@ public class JadwalPanel extends JPanel {
         model.setRowCount(0);
         kolomLapangan.clear();
         tanggalTampil = null;
+        dataTerakhir = null;
 
         new SwingWorker<DataJadwal, Void>() {
             @Override
@@ -214,9 +283,13 @@ public class JadwalPanel extends JPanel {
     }
 
     private void tampilkanJadwal(DataJadwal data) {
+        dataTerakhir = data;
+
         JadwalHarian jadwal = new JadwalHarian(data.tanggal(), data.daftarBooking(), penyewa.getId(),
                 LocalDateTime.now(JadwalHarian.ZONA_WAKTU));
-        List<Lapangan> daftarLapangan = data.daftarLapangan();
+        List<Lapangan> daftarLapangan = data.daftarLapangan().stream()
+                .filter(lapangan -> jenisDipilih.equals(SEMUA) || lapangan.getJenis().equals(jenisDipilih))
+                .toList();
 
         Object[] judulKolom = new Object[daftarLapangan.size() + 1];
         judulKolom[0] = "Jam";
@@ -243,7 +316,9 @@ public class JadwalPanel extends JPanel {
         kolomLapangan.addAll(daftarLapangan);
         tanggalTampil = data.tanggal();
 
-        lblInfo.setText(kolomLapangan.isEmpty() ? "Belum ada lapangan aktif." : PETUNJUK);
+        String kosong = jenisDipilih.equals(SEMUA) ? "Belum ada lapangan aktif."
+                : "Belum ada lapangan " + jenisDipilih + " yang aktif.";
+        beriInfo(kolomLapangan.isEmpty() ? kosong : PETUNJUK, false);
     }
 
     /** Opens the booking dialog for a free slot; any other slot only explains itself in the status line. */
@@ -298,8 +373,14 @@ public class JadwalPanel extends JPanel {
     private record DataJadwal(LocalDate tanggal, List<Lapangan> daftarLapangan, List<Booking> daftarBooking) {
     }
 
-    /** Colors a slot by its status (PRD 12.1); a chosen slot is green and a free slot under the mouse is blue. */
+    /**
+     * Colors a slot by its status (PRD 12.1); a chosen slot is green, a free slot under the mouse is blue and a free
+     * slot with the evening rate is amber and says "malam".
+     */
     private final class RendererSlot extends DefaultTableCellRenderer {
+
+        /** Narrower than the default cell margin so "Tersedia (malam)" fits at the smallest window width. */
+        private final Border isiSlot = BorderFactory.createEmptyBorder(0, 6, 0, 6);
 
         RendererSlot() {
             setHorizontalAlignment(CENTER);
@@ -309,6 +390,7 @@ public class JadwalPanel extends JPanel {
         public Component getTableCellRendererComponent(JTable tabel, Object nilai, boolean dipilih, boolean fokus,
                 int baris, int kolom) {
             super.getTableCellRendererComponent(tabel, nilai, false, false, baris, kolom);
+            setBorder(isiSlot);
             setFont(getFont().deriveFont(Font.PLAIN));
 
             if (!(nilai instanceof StatusSlot status)) {
@@ -320,6 +402,11 @@ public class JadwalPanel extends JPanel {
             }
 
             boolean bisaDipesan = status == StatusSlot.TERSEDIA;
+            boolean malam = bisaDipesan && tarifMalam(kolomLapangan.get(kolom - 1), JadwalHarian.JAM_BUKA + baris);
+
+            if (malam) {
+                setText(status + " (malam)");
+            }
 
             if (dipilih) {
                 setBackground(Tema.ACCENT);
@@ -328,7 +415,7 @@ public class JadwalPanel extends JPanel {
                 setBackground(Tema.SECONDARY);
                 setForeground(Tema.ON_PRIMARY);
             } else {
-                setBackground(latar(status));
+                setBackground(malam ? Tema.TARIF_MALAM : latar(status));
                 setForeground(teks(status));
             }
 

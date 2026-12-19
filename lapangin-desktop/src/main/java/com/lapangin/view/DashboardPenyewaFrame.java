@@ -19,7 +19,7 @@ public class DashboardPenyewaFrame extends JFrame {
         add(new HeaderDashboard(this, penyewa), BorderLayout.NORTH);
         add(tab, BorderLayout.CENTER);
         setSize(1000, 720);
-        setMinimumSize(new Dimension(820, 520));
+        setMinimumSize(new Dimension(900, 520));
         setLocationRelativeTo(null);
     }
 }

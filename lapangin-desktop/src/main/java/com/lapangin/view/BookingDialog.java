@@ -15,6 +15,7 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Window;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 
@@ -29,7 +30,8 @@ import javax.swing.JPanel;
 import javax.swing.SwingWorker;
 
 /**
- * Booking dialog (PRD S4): shows the chosen slot, lets the renter pick a duration and previews the total.
+ * Booking dialog (PRD S4): shows the chosen slot, lets the renter pick a duration and previews the total with the
+ * price of every hour.
  */
 public class BookingDialog extends JDialog {
 
@@ -44,6 +46,7 @@ public class BookingDialog extends JDialog {
     private final BookingService bookingService = new BookingService(new ApiClient());
     private final JComboBox<Integer> cmbDurasi = new JComboBox<>();
     private final JLabel lblJamSelesai = new JLabel();
+    private final JLabel lblRincian = new JLabel(" ");
     private final JLabel lblTotal = new JLabel("Rp0");
     private final JLabel lblTarifMalam = new JLabel(" ");
     private final JLabel lblInfo = new JLabel(" ");
@@ -77,6 +80,7 @@ public class BookingDialog extends JDialog {
         }
 
         lblTotal.setFont(lblTotal.getFont().deriveFont(Font.BOLD, 20f));
+        lblRincian.setForeground(Tema.MUTED_FOREGROUND);
         lblInfo.putClientProperty("FlatLaf.styleClass", "small");
 
         FormPanel form = new FormPanel();
@@ -85,6 +89,7 @@ public class BookingDialog extends JDialog {
         form.tambahBaris("Jam mulai", new JLabel(FormatIndonesia.jam(jamMulai)));
         form.tambahBaris("Durasi", cmbDurasi);
         form.tambahBaris("Jam selesai", lblJamSelesai);
+        form.tambahBaris("Rincian", lblRincian);
         form.tambahBaris("Total", lblTotal);
         form.tambahError(lblTarifMalam);
         lblTarifMalam.setForeground(Tema.MUTED_FOREGROUND);
@@ -98,7 +103,10 @@ public class BookingDialog extends JDialog {
 
         setContentPane(form);
 
-        cmbDurasi.addActionListener(e -> hitungTotal());
+        cmbDurasi.addActionListener(e -> {
+            hitungTotal();
+            pack();
+        });
         btnBatal.addActionListener(e -> dispose());
         btnBooking.addActionListener(e -> prosesBooking());
 
@@ -111,12 +119,27 @@ public class BookingDialog extends JDialog {
         setLocationRelativeTo(owner);
     }
 
+    /** One line per booked hour with its own price, e.g. {@code 18.00-19.00: Rp120.000 (tarif malam)}. */
+    static List<String> rincianHarga(Lapangan lapangan, int jamMulai, int durasi) {
+        List<String> baris = new ArrayList<>();
+
+        for (int jam = jamMulai; jam < jamMulai + durasi; jam++) {
+            boolean malam = lapangan instanceof LapanganFutsal futsal && futsal.memuatTarifMalam(jam, 1);
+
+            baris.add(FormatIndonesia.rentangJam(jam, jam + 1) + ": "
+                    + FormatIndonesia.rupiah(lapangan.hitungHarga(jam, 1)) + (malam ? " (tarif malam)" : ""));
+        }
+
+        return baris;
+    }
+
     private void hitungTotal() {
         Integer durasi = (Integer) cmbDurasi.getSelectedItem();
 
         if (durasi == null) {
             lblTotal.setText("Tidak tersedia");
             lblJamSelesai.setText("-");
+            lblRincian.setText("-");
             btnBooking.setEnabled(false);
             return;
         }
@@ -125,6 +148,7 @@ public class BookingDialog extends JDialog {
         boolean tarifMalam = lapangan instanceof LapanganFutsal futsal && futsal.memuatTarifMalam(jamMulai, durasi);
 
         lblJamSelesai.setText(FormatIndonesia.jam(jamMulai + durasi));
+        lblRincian.setText("<html>" + String.join("<br>", rincianHarga(lapangan, jamMulai, durasi)) + "</html>");
         lblTotal.setText(FormatIndonesia.rupiah(booking.getTotal()));
         lblTarifMalam.setText(tarifMalam ? "termasuk tarif malam" : " ");
         btnBooking.setEnabled(true);

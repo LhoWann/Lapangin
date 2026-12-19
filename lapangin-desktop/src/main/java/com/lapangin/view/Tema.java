@@ -62,6 +62,9 @@ public final class Tema {
     /** Light primary tint for selected rows of a table that has lost focus. */
     public static final Color SELECTION_INACTIVE = new Color(0xBAE6FD);
 
+    /** Light amber for slots with the evening rate; dark text on it reaches 4.5:1. */
+    public static final Color TARIF_MALAM = new Color(0xFEF3C7);
+
     public static final int JARAK = 16;
     public static final int FONT_ISI = 14;
 
@@ -95,6 +98,8 @@ public final class Tema {
         UIManager.put("Button.default.hoverBackground", SECONDARY);
         UIManager.put("Button.default.pressedBackground", PRIMARY_GELAP);
         UIManager.put("Button.default.borderColor", PRIMARY);
+        UIManager.put("ToggleButton.selectedBackground", PRIMARY);
+        UIManager.put("ToggleButton.selectedForeground", ON_PRIMARY);
 
         UIManager.put("TabbedPane.underlineColor", SECONDARY);
         UIManager.put("TabbedPane.selectedForeground", FOREGROUND);
